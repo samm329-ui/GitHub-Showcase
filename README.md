@@ -1,13 +1,105 @@
 # GitHub Showcase Generator
 
+<div align="center">
+
+<img src="assets/github/presenter/character.png" alt="GitHub Showcase Generator mascot" width="170" />
+
+**From repository link to reel — automatically, locally, and for free.**
+
+<p>
+  <a href="https://github.com/samm329-ui/GitHub-Showcase/stargazers"><img src="https://img.shields.io/github/stars/samm329-ui/GitHub-Showcase.svg?style=social&amp;label=Star" alt="GitHub stars" /></a>
+  <a href="https://github.com/samm329-ui/GitHub-Showcase/network/members"><img src="https://img.shields.io/github/forks/samm329-ui/GitHub-Showcase.svg?style=social&amp;label=Fork" alt="GitHub forks" /></a>
+  <a href="https://github.com/samm329-ui/GitHub-Showcase/watchers"><img src="https://img.shields.io/github/watchers/samm329-ui/GitHub-Showcase.svg?style=social&amp;label=Watch" alt="GitHub watchers" /></a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/version-1.1.0-blue.svg" alt="version 1.1.0" />
+  <img src="https://img.shields.io/badge/license-MIT-brightgreen.svg" alt="MIT license" />
+  <img src="https://img.shields.io/badge/node-%3E%3D22.5-green.svg" alt="Node.js 22.5 or newer" />
+  <img src="https://img.shields.io/badge/language-TypeScript-3178C6.svg" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg" alt="Windows, Linux, macOS" />
+  <img src="https://img.shields.io/badge/TTS-Kokoro%20%28local%29-7B61FF.svg" alt="Local Kokoro TTS" />
+  <img src="https://img.shields.io/badge/narration-Groq-orange.svg" alt="Groq narration" />
+  <img src="https://img.shields.io/badge/output-9%3A16%20MP4-red.svg" alt="9:16 MP4 output" />
+  <img src="https://img.shields.io/badge/subscriptions-none-brightgreen.svg" alt="No paid subscriptions" />
+  <img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="Pull requests welcome" />
+</p>
+
+</div>
+
 A local, zero-cost pipeline that turns a GitHub repository into a narrated,
 captioned, 9:16 showcase video — and powers a second channel,
-**Lazy News Commentary**, from the same engine.
+**Lazy News Commentary**, plus a third, **Octavia** long-form 16:9 show, from
+the same engine.
 
 - **Input:** a GitHub repository URL, or automatic discovery mode (`--discover`)
 - **Output:** `output/<owner>-<repo>-<runId>.mp4` plus a per-run artifact directory in `temp/`
 - **Stack:** TypeScript/Node.js, GitHub REST API, Groq (groq.com) for narration, Kokoro TTS, Chromium (CDP), FFmpeg, `node:sqlite`
 - **No:** paid subscriptions beyond a free Groq API key, n8n, Playwright, local LLM
+
+> [!TIP]
+> New here? Install with the one-click scripts in [`install/`](install/), launch
+> Chrome with remote debugging, then run `npm run start -- --repo owner/repo`.
+> Windows/macOS users can just double-click `run.bat` / `run.command` instead.
+
+## Highlights
+
+| | |
+| --- | --- |
+| 🎬 **Three shows, one engine** | 9:16 GitHub Showcase, 9:16 Lazy News Commentary, and 16:9 Octavia long-form — all additive, all local. |
+| 🧠 **Evidence before script** | A typed fact ledger with provenance grounds narration; news goes further through a claim-level verifier and two human gates. |
+| 🗣️ **Local voice, no cloud TTS bill** | Kokoro runs on your machine. Captions and gestures are timed from the *measured* audio, not guessed. |
+| 🎨 **Live visual tuner** | A browser preview with deterministic sliders for mascot, captions, callouts and impact strokes — saved with one click. |
+| 🔁 **It never repeats a repository** | History, dataset and GitHub node IDs are cross-checked, so renames can't sneak a repo back in. Use `--force` to override. |
+| 🆓 **Free by design** | One free Groq key is the only external dependency. No n8n, no Playwright, no local LLM, no subscription. |
+| 📦 **Full audit trail** | Every run writes prompt, response, script, timeline, QA and render metadata next to the MP4. |
+
+## Quick start
+
+```bash
+npm install                 # or run install/node.* for your OS
+./install/python.sh         # Windows: install\python.bat · macOS: install/python.command
+npm run check && npm test   # verify the toolchain
+
+# Start Chrome with a temporary debug profile first (port 9222), then:
+npm run start -- --repo owner/repo --length 35
+# or let the engine pick an unused repository:
+npm run start -- --discover --dry-run
+```
+
+> [!NOTE]
+> The Python installer downloads ~115 MB of Kokoro model files once (gitignored).
+> Set `SKIP_MODELS=1` to skip. Keys live in an uncommitted `.env` — see
+> [`.env.example`](.env.example).
+
+## Contents
+
+- [1. Requirements](#1-requirements)
+- [2. Install](#2-install)
+- [3. Repository layout](#3-repository-layout)
+- [4. Start Chrome with remote debugging](#4-start-chrome-with-remote-debugging)
+- [5. Generate a video from a repository](#5-generate-a-video-from-a-repository)
+- [6. Discover a candidate repository automatically](#6-discover-a-candidate-repository-automatically)
+- [7. One-command run (every OS)](#7-one-command-run-every-os)
+- [8. Output](#8-output)
+- [9. Narration and TTS](#9-narration-and-tts)
+- [10. Visual composition](#10-visual-composition)
+- [11. Commands](#11-commands)
+- [12. Configuration](#12-configuration)
+- [13. Lazy News (second channel)](#13-lazy-news-second-channel)
+- [14. Long-form Video (16:9) — Octavia](#14-long-form-video-169--octavia)
+- [15. Known limitations](#15-known-limitations)
+- [Topics & tags](#topics--tags)
+- [Community](#community)
+- [Support](#support)
+
+## Channels at a glance
+
+| Channel | Format | Entry point | Details |
+| --- | --- | --- | --- |
+| GitHub Repository Showcase | 9:16, 18–58 s | `npm run start` | [§5](#5-generate-a-video-from-a-repository), [§6](#6-discover-a-candidate-repository-automatically) |
+| Lazy News Commentary | 9:16, ~49 s | `npm run start:news` | [§13](#13-lazy-news-second-channel) |
+| Octavia Long-form | 16:9, ~5 min | `npm run start:longform` | [§14](#14-long-form-video-169--octavia) |
 
 ## 1. Requirements
 
@@ -81,7 +173,7 @@ tools/
   windows/      Chrome launcher helpers
 install/        one-click installers per OS (node + python)
 assets/         artwork, split per channel: github/ (presenter, callout, sfx) · news/ (scene layers)
-docs/           architecture.md, configuration.md, lazy-news.md, archive/ (historical plans)
+docs/           README.md (index), architecture.md, configuration.md, lazy-news.md, archive/ (historical plans)
 samples/        Kokoro voice auditions (gitignored)
 models/kokoro/  Kokoro model files (gitignored)
 temp/           per-run artifacts · scratch/ for experiments
@@ -91,8 +183,9 @@ dataset/        archived narration scripts, one per channel (see dataset/README.
 vendor/         vendored third-party source: fortress-reach/ (MIT) — optional browser lane, see docs/lazy-news.md §6.4
 ```
 
-The full tour lives in [docs/architecture.md](docs/architecture.md); every
-environment variable is documented in
+The [docs index](docs/README.md) maps everything in `docs/`. The full tour
+lives in [docs/architecture.md](docs/architecture.md); every environment
+variable is documented in
 [docs/configuration.md](docs/configuration.md). Point-in-time design plans and
 completed checklists are preserved under `docs/archive/`.
 
@@ -515,3 +608,59 @@ state). See `assets/longform/asset-licenses.json`.
   before publishing.
 - GitHub unauthenticated API rate limits apply; set `GITHUB_TOKEN` to raise them.
 - The first run depends on your local Chrome, FFmpeg, Python and Kokoro setup.
+
+## Topics & tags
+
+GitHub topics are the search surface that makes a repository discoverable — they
+are set in the repository settings (or with `gh`), not by a file in the repo.
+These are the recommended 20 topics for this project:
+
+```
+typescript  nodejs  github  automation  video-generation  video-automation
+text-to-speech  tts  kokoro  ffmpeg  chromium  groq  llm  content-creation
+social-media  instagram-reels  short-form-video  cli  sqlite  open-source
+```
+
+With an authenticated [GitHub CLI](https://cli.github.com/) you can apply all of
+them in one shot (run from this directory):
+
+```bash
+gh repo edit samm329-ui/GitHub-Showcase \
+  --add-topic typescript --add-topic nodejs --add-topic github \
+  --add-topic automation --add-topic video-generation --add-topic video-automation \
+  --add-topic text-to-speech --add-topic tts --add-topic kokoro \
+  --add-topic ffmpeg --add-topic chromium --add-topic groq \
+  --add-topic llm --add-topic content-creation --add-topic social-media \
+  --add-topic instagram-reels --add-topic short-form-video \
+  --add-topic cli --add-topic sqlite --add-topic open-source
+```
+
+The same command (plus a suggested repository description) is kept in
+[`.github/TOPICS.md`](.github/TOPICS.md). GitHub allows at most 20 topics per
+repository, so swap rather than add if you want a different mix.
+
+## Community
+
+This project is built in the open. Before contributing, please read:
+
+- [CONTRIBUTING.md](CONTRIBUTING.md) — setup, workflow and review expectations
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — the standard we hold ourselves to
+- [SECURITY.md](SECURITY.md) — how to report a vulnerability privately
+- [CHANGELOG.md](CHANGELOG.md) — what changed between versions
+
+Bug reports and feature requests are easiest through the
+[issue templates](.github/ISSUE_TEMPLATE/); pull requests use the
+[PR template](.github/PULL_REQUEST_TEMPLATE.md).
+
+## Support
+
+If this saved you time, the highest-signal thing you can do is **star the
+repository** — it is what makes the next person find it.
+
+<div align="center">
+
+<a href="https://github.com/samm329-ui/GitHub-Showcase/stargazers"><img src="https://img.shields.io/github/stars/samm329-ui/GitHub-Showcase.svg?style=social&amp;label=Star%20this%20repo" alt="Star this repository" /></a>
+
+Built and maintained by [@samm329-ui](https://github.com/samm329-ui) · MIT licensed · [Back to top](#github-showcase-generator)
+
+</div>

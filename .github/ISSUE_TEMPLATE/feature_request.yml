@@ -1,0 +1,68 @@
+name: Feature request
+description: Suggest a channel, stage, control or documentation improvement
+title: "[Feature]: "
+labels: ["enhancement", "triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the pain or missed opportunity, not the solution yet.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: What should the pipeline do differently?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Discovery / selection
+        - Narration / scripting
+        - Voice / TTS / alignment
+        - Visual composition / renderer
+        - Lazy News
+        - Octavia long-form
+        - Installers / docs / DX
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - Small polish
+        - Medium stage change
+        - New channel or major feature
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches you thought about and why they fall short.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Project constraints
+      description: Please respect the design goals of this repository.
+      options:
+        - label: This can run locally with no paid subscription
+          required: true
+        - label: This does not require n8n, Playwright or a local LLM
+          required: false
+        - label: I am willing to help implement it
+          required: false

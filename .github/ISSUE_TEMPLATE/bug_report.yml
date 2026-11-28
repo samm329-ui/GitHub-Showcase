@@ -1,0 +1,92 @@
+name: Bug report
+description: Something in the pipeline failed or produced a bad result
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please **never paste API keys, `.env` contents or
+        tokens** into an issue. Redact them before submitting.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the failure or bad output.
+      placeholder: The render stopped at the alignment stage with ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include the exact command and flags you used.
+      placeholder: |
+        1. npm run start -- --repo owner/repo --length 35
+        2. ...
+      render: shell
+    validations:
+      required: true
+
+  - type: dropdown
+    id: channel
+    attributes:
+      label: Which channel?
+      options:
+        - GitHub Showcase (9:16)
+        - Lazy News (9:16)
+        - Octavia Long-form (16:9)
+        - Shared / install / tooling
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - Linux
+        - macOS
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Node, Python, Chrome/Chromium/Edge and FFmpeg versions.
+      placeholder: "Node 22.5.0, Python 3.12, Chrome 131, FFmpeg 7.1"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: >
+        Paste `temp/<run>/run.log` or the console output. Redact paths, keys and
+        private repository names you do not want public.
+      render: shell
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues for a duplicate
+          required: true
+        - label: I removed all secrets, tokens and private data
+          required: true

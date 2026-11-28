@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Read the documentation
+    url: https://github.com/samm329-ui/GitHub-Showcase#readme
+    about: Setup, configuration, channels and known limitations.
+  - name: Contributing guide
+    url: https://github.com/samm329-ui/GitHub-Showcase/blob/main/CONTRIBUTING.md
+    about: How to set up, test and send a change.
+  - name: Report a security issue privately
+    url: https://github.com/samm329-ui/GitHub-Showcase/blob/main/SECURITY.md
+    about: Do not post vulnerabilities in a public issue.
