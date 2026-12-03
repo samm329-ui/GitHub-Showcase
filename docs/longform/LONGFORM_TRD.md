@@ -28,7 +28,7 @@
 | `music-manager.ts` | Licence gate reading `assets/longform/asset-licenses.json`; every used asset must be `verified`, or `LONGFORM_ALLOW_UNVERIFIED_ASSETS=1` (dev mode, loud warning, recorded in QA) | `verifyUsedAssets`, `productionAssetFiles` |
 | `qa.ts` | Independent 16:9 QA: ffprobe probe, dimensions/fps/codec/pixfmt, audio stream, duration-vs-audio (±3%/2s), audio-reaches-end, not-blank, loudness, true peak | `validateLongformOutput` |
 | `checkpoint.ts` | Fingerprint-based stage checkpoints (`checkpoints/<stage>.json`) — stages reuse outputs only when inputs match (master-script, narration, alignment, per-repo captures, render segments) | `CheckpointStore`, `fingerprint` |
-| `preflight.ts` | ffmpeg/ffprobe/Kokoro/Groq-key/Chromium/assets/**licence gate**/dataset readiness/storage writability | `runPreflight` |
+| `preflight.ts` | ffmpeg/ffprobe/Chatterbox-Turbo/Groq-key/Chromium/assets/**licence gate**/dataset readiness/storage writability | `runPreflight` |
 | `progress.ts` | Real counters: PHASES header `[n/11]`, per-repo sub-steps, render % from completed segments | `Progress` |
 | `index.ts` | Phase machine 1–11, dry-run, resume via reserved episode (never re-selects), TTY wait-for-keypress | `main()` |
 
@@ -36,12 +36,12 @@
 
 ```
 PREFLIGHT ─► RECON (read-only) ─► SELECT (deterministic) ─► RESERVE (single transaction)
-   ─► MASTER SCRIPT (Groq, 1 call + ≤1 repair) ─► NARRATION (Kokoro) ─► ALIGNMENT (faster-whisper, ≥99% gate)
+   ─► MASTER SCRIPT (Groq, 1 call + ≤1 repair) ─► NARRATION (Chatterbox-Turbo) ─► ALIGNMENT (faster-whisper, ≥99% gate)
    ─► CAPTURE (desktop CDP, authentic-only) ─► COMPOSE (scene manifest + camera + titles)
    ─► AUDIO (loop+ duck + SFX) ─► RENDER (segments, reuse) ─► QA ─► FINALIZE (artifacts + ledger)
 ```
 
-Timing truth: measured Kokoro chunk durations → concatenated `narration.wav` → forced word alignment → captions and the scene manifest inherit those absolute ms. The 5-minute target never truncates; the alignment and current gate treat coverage < 99% as a hard failure (`LONGFORM_ALIGN_DEGRADED=1` overrides loudly).
+Timing truth: measured Chatterbox-Turbo chunk durations → concatenated `narration.wav` → forced word alignment → captions and the scene manifest inherit those absolute ms. The 5-minute target never truncates; the alignment and current gate treat coverage < 99% as a hard failure (`LONGFORM_ALIGN_DEGRADED=1` overrides loudly).
 
 ## 4. Persistence
 
