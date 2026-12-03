@@ -18,7 +18,7 @@
   <img src="https://img.shields.io/badge/node-%3E%3D22.5-green.svg" alt="Node.js 22.5 or newer" />
   <img src="https://img.shields.io/badge/language-TypeScript-3178C6.svg" alt="TypeScript" />
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg" alt="Windows, Linux, macOS" />
-  <img src="https://img.shields.io/badge/TTS-Kokoro%20%28local%29-7B61FF.svg" alt="Local Kokoro TTS" />
+  <img src="https://img.shields.io/badge/TTS-Chatterbox%20Turbo%20350M-7B61FF.svg" alt="Local Chatterbox-Turbo 350M TTS" />
   <img src="https://img.shields.io/badge/narration-Groq-orange.svg" alt="Groq narration" />
   <img src="https://img.shields.io/badge/output-9%3A16%20MP4-red.svg" alt="9:16 MP4 output" />
   <img src="https://img.shields.io/badge/subscriptions-none-brightgreen.svg" alt="No paid subscriptions" />
@@ -34,7 +34,7 @@ the same engine.
 
 - **Input:** a GitHub repository URL, or automatic discovery mode (`--discover`)
 - **Output:** `output/<owner>-<repo>-<runId>.mp4` plus a per-run artifact directory in `temp/`
-- **Stack:** TypeScript/Node.js, GitHub REST API, Groq (groq.com) for narration, Kokoro TTS, Chromium (CDP), FFmpeg, `node:sqlite`
+- **Stack:** TypeScript/Node.js, GitHub REST API, Groq (groq.com) for narration, Chatterbox-Turbo 350M TTS, Chromium (CDP), FFmpeg, `node:sqlite`
 - **No:** paid subscriptions beyond a free Groq API key, n8n, Playwright, local LLM
 
 > [!TIP]
@@ -48,7 +48,7 @@ the same engine.
 | --- | --- |
 | 🎬 **Three shows, one engine** | 9:16 GitHub Showcase, 9:16 Lazy News Commentary, and 16:9 Octavia long-form — all additive, all local. |
 | 🧠 **Evidence before script** | A typed fact ledger with provenance grounds narration; news goes further through a claim-level verifier and two human gates. |
-| 🗣️ **Local voice, no cloud TTS bill** | Kokoro runs on your machine. Captions and gestures are timed from the *measured* audio, not guessed. |
+| 🗣️ **Local voice, no cloud TTS bill** | Chatterbox-Turbo (350M) runs on your machine with the auditioned mascot voice and expressive delivery. Captions and gestures are timed from the *measured* audio, not guessed. |
 | 🎨 **Live visual tuner** | A browser preview with deterministic sliders for mascot, captions, callouts and impact strokes — saved with one click. |
 | 🔁 **It never repeats a repository** | History, dataset and GitHub node IDs are cross-checked, so renames can't sneak a repo back in. Use `--force` to override. |
 | 🆓 **Free by design** | One free Groq key is the only external dependency. No n8n, no Playwright, no local LLM, no subscription. |
@@ -68,8 +68,9 @@ npm run start -- --discover --dry-run
 ```
 
 > [!NOTE]
-> The Python installer downloads ~115 MB of Kokoro model files once (gitignored).
-> Set `SKIP_MODELS=1` to skip. Keys live in an uncommitted `.env` — see
+> The Python installer prefetches the ~1.5 GB Chatterbox-Turbo checkpoint into
+> the Hugging Face cache once. Set `SKIP_MODELS=1` to let the first run fetch it.
+> Keys live in an uncommitted `.env` — see
 > [`.env.example`](.env.example).
 
 ## Contents
@@ -107,7 +108,7 @@ npm run start -- --discover --dry-run
 - Google Chrome, Chromium, or Microsoft Edge
 - FFmpeg and `ffprobe` available in `PATH`
 - Python 3.9 or newer (the installers set up a repo-local `.venv` for you)
-- Kokoro's model files (the Python installer downloads them automatically)
+- Python ≥ 3.10 with `chatterbox-tts` and the Chatterbox-Turbo checkpoint (the Python installer sets this up)
 - A free Groq API key (https://console.groq.com/keys) — the narration script is written by Groq
 - A GitHub token in `GITHUB_TOKEN` (raises the GitHub API rate limit)
 - Internet access for GitHub, Groq and loading the repository page
@@ -122,10 +123,11 @@ npm run start -- --discover --dry-run
 | 2. Python | `install\python.bat` | `./install/python.sh` | `install/python.command` (double-click) |
 
 `node` installs the npm dependencies and type-checks the repo. `python`
-creates a repo-local `.venv`, installs `requirements.txt`, and downloads the
-Kokoro v1.0 model files into `models/kokoro/` (~115 MB, one time, gitignored —
-set `SKIP_MODELS=1` to skip the download). The pipeline finds `.venv`
-automatically; you never activate it by hand. See
+creates a repo-local `.venv`, installs `requirements.txt` (Chatterbox-Turbo
+350M + PyTorch), and prefetches the `ResembleAI/chatterbox-turbo` checkpoint
+into the Hugging Face cache (~1.5 GB, one time — set `SKIP_MODELS=1` to let the
+first synthesis fetch it). The pipeline finds `.venv` automatically; you never
+activate it by hand. See
 [install/README.md](install/README.md) for details and troubleshooting.
 
 Manual equivalent, if you'd rather do it yourself:
@@ -138,10 +140,10 @@ npm run check
 npm test
 ```
 
-Kokoro's model files are **not** in git (too large). The Python installer
-downloads them; or place them under `models/kokoro/` yourself
-(`kokoro-v1.0.int8.onnx` and `voices-v1.0.bin`), or set `KOKORO_MODEL` and
-`KOKORO_VOICES`.
+The TTS checkpoint is **not** in git (too large). The Python installer
+prefetches it into the Hugging Face cache; or point `CHATTERBOX_MODEL_DIR` at a
+local snapshot of `ResembleAI/chatterbox-turbo`. The first synthesis downloads
+it automatically if neither is set.
 
 Both API keys are read from `.env` in the repository root (see `.env.example`),
 or from the shell — the file is gitignored and never committed. The run
@@ -168,14 +170,15 @@ tools/
     shared/       channel-agnostic tuner engine: config model, writer, server, launcher
     github/       GitHub Showcase tuner: page, capture-path preview, Save GitHub Frame.*
     news/         Lazy News scene tuner (placeholder)
-  python/       Kokoro wrapper, audio aligner, asset prep
+  python/       Chatterbox-Turbo wrapper, audio aligner, asset prep
   assets/       media-processing utilities
   windows/      Chrome launcher helpers
 install/        one-click installers per OS (node + python)
 assets/         artwork, split per channel: github/ (presenter, callout, sfx) · news/ (scene layers)
 docs/           README.md (index), architecture.md, configuration.md, lazy-news.md, archive/ (historical plans)
-samples/        Kokoro voice auditions (gitignored)
-models/kokoro/  Kokoro model files (gitignored)
+samples/        Chatterbox-Turbo voice auditions (gitignored)
+assets/github/voice/  committed mascot reference clip for the narrator voice
+assets/news/voice/    committed commentator reference clip (Lazy News)
 temp/           per-run artifacts · scratch/ for experiments
 output/         final MP4s
 db/             SQLite history DBs (one per pipeline — see db/README.md)
@@ -272,7 +275,7 @@ browser, and run the pipeline. Direct invocations pass straight through:
   - `explanation-plan.json`, `script-quality.json` — the legacy rule-based
     writer's artifacts (`SHOWCASE_SCRIPTER=rule` only)
   - `render-metadata.json` — the voice preset (id/speed/language), the exact
-    Kokoro model and voices files, the video spec and the mascot layout used
+    Chatterbox engine/model/device/reference, the video spec and the mascot layout used
   - `speech-envelope.json` — the measured 25 Hz amplitude envelope that drives the character
   - `story.json` — the mobile-capture source, crop end and scroll-budget warnings
   - `audio/segment-*.wav`, `narration.wav`, `captions.ass`
@@ -293,7 +296,7 @@ open with the name and one-line purpose, explain the mechanism before any
 metrics, give one concrete use case, keep commands spoken-as-words, and to
 never invent claims. It returns JSON segments, which are sanitized (unknown
 purposes coerced, terminal punctuation repaired) and mapped onto the same
-`NarrationPlan` the rest of the pipeline consumes — Kokoro, captions, callouts,
+`NarrationPlan` the rest of the pipeline consumes — Chatterbox-Turbo, captions, callouts,
 scroll, QA all work unchanged. Example:
 
 - One request per video (plus at most one "shorten it" retry when the draft
@@ -318,26 +321,28 @@ scroll, QA all work unchanged. Example:
   innovation, dev tools +6) added via the `priority` breakdown dimension, plus a
   lower eligibility floor for priority matches (`SHOWCASE_PRIORITY_MIN_SCORE`,
   default 55). The boost never bypasses the hard rejection gates.
-- Kokoro TTS runs locally with `am_fenrir` at speed `1.0` in American English.
-  The preset is configured in one place (`VOICE_PRESET` in `src/config.ts`)
-  and recorded into every run's `render-metadata.json`. `am_fenrir` won the
-  identical-script audition against `am_liam`, `am_puck` and `am_michael`
-  (`samples/voice/`, speed variants 1.00/1.05 included); tune delivery, not
-  voices. The writing carries the delivery: short sentences, concrete claims,
-  contractions and punctuation pauses. Kokoro has no emotion/voice-design
-  control, and this pipeline does not pretend otherwise. Re-run
-  `npm run voice:audition` before changing the channel default.
+- Chatterbox-Turbo (350M, English) runs locally. The mascot keeps the voice
+  that won the identical-script audition: the `am_fenrir` sample is committed
+  as `assets/github/voice/mascot-reference.wav` and passed to the model as a
+  reference clip, so the new engine supplies the emotional delivery without
+  changing the character. The preset lives in one place (`VOICE_PRESET` in
+  `src/config.ts`) and is recorded in every run's `render-metadata.json`.
+  Turbo has no `speed` or `exaggeration`/`cfg_weight` controls — those are not
+  faked. Emotion comes from the reference clip and paralinguistic tags such
+  as `[laugh]` written into the speech text (`src/tts-text.ts` preserves them).
+  Set `CHATTERBOX_VOICE` / `CHATTERBOX_REFERENCE` to audition another clip with
+  `npm run voice:audition`; `"builtin"` uses the checkpoint's own voice.
 - Captions and speech are separate. Captions use `captionText` exactly as
   authored; only speech passes through `src/tts-text.ts`. That boundary removes
   Markdown, fenced code, URLs and raw command syntax and expands versions,
-  dates, times, percentages and technical acronyms before Kokoro sees them.
+  dates, times, percentages and technical acronyms before the TTS engine sees them.
 - Narration never sends README prose, Markdown, code, URLs or metadata directly
-  to Kokoro. The rule-based compiler writes a short sentence first; the speech
+  to the TTS engine. The rule-based compiler writes a short sentence first; the speech
   normaliser is a safety net, not a second writer.
-- The installed Kokoro model exposes no duration predictor, so caption timing
-  uses measured per-chunk audio durations with syllable and punctuation weighting.
-  There is no exact word-level alignment claim; phrase boundaries are estimated
-  inside a measured segment. Phoneme timings are used automatically if a model
+- Chatterbox-Turbo exposes no phoneme timings, so caption timing uses measured
+  per-chunk audio durations with syllable and punctuation weighting. There is
+  no exact word-level alignment claim; phrase boundaries are estimated inside
+  a measured segment. Phoneme timings are used automatically if a future model
   provides them.
 - Audio duration is authoritative for the final timeline. A script that runs
   long is shortened and regenerated, never sped up. Every sentence is timed by
@@ -431,7 +436,7 @@ npm run check           # TypeScript type check (src + tests + tools)
 npm test                # Run all tests
 npm run preview         # Render a single preview (uses a fixture repository)
 npm run preview:launch  # Live preview; Save writes visual-overrides.json
-npm run voice:audition  # Generate Kokoro voice samples
+npm run voice:audition  # Generate Chatterbox-Turbo voice samples
 npm run start:news      # Lazy News channel (see §13)
 npm run news:prepare-assets  # Cut RGBA layers from the Lazy News artwork
 npm run news:selftest-alignment   # Alignment structural self-check
@@ -449,7 +454,7 @@ The same automation engine powers a second show: one story per episode, English
 only, non-commercial. It is NOT a genre fork — it is the same pipeline with a
 different content-intelligence stage (discover → corroborate → ledger → script),
 a different presenter (the lazy office commentator from `assets/news/`), and
-the same rules: Kokoro voice, measured audio timeline, captions/waveform from
+the same rules: Chatterbox-Turbo voice, measured audio timeline, captions/waveform from
 alignment, Chromium→FFmpeg render, QA, SQLite history.
 
 **How it works**
@@ -563,7 +568,7 @@ How it works (all stages additive; Short-form and News are untouched):
 - **Script** — one cohesive Groq-written episode built from evidence packets
   (fact ledgers + README excerpts), validated (word floor, factIds ⊆ packet,
   repo-name present, exact presentation order) and regenerable once on failure.
-- **Media** — local Kokoro narration (measured, forced word alignment via
+- **Media** — local Chatterbox-Turbo narration (measured, forced word alignment via
   faster-whisper/WhisperX), deterministic asset pipeline (authentic desktop
   captures of each repository, no mock fallback), camera keyframes, exact-text
   highlight engine, typography-reveal intros (no countdown cards), kinetically
@@ -607,7 +612,7 @@ state). See `assets/longform/asset-licenses.json`.
 - Automatic discovery is heuristic. Review the repository and generated claims
   before publishing.
 - GitHub unauthenticated API rate limits apply; set `GITHUB_TOKEN` to raise them.
-- The first run depends on your local Chrome, FFmpeg, Python and Kokoro setup.
+- The first run depends on your local Chrome, FFmpeg, Python and Chatterbox-Turbo setup.
 
 ## Topics & tags
 
@@ -617,7 +622,7 @@ These are the recommended 20 topics for this project:
 
 ```
 typescript  nodejs  github  automation  video-generation  video-automation
-text-to-speech  tts  kokoro  ffmpeg  chromium  groq  llm  content-creation
+text-to-speech  tts  chatterbox  ffmpeg  chromium  groq  llm  content-creation
 social-media  instagram-reels  short-form-video  cli  sqlite  open-source
 ```
 
@@ -628,7 +633,7 @@ them in one shot (run from this directory):
 gh repo edit samm329-ui/GitHub-Showcase \
   --add-topic typescript --add-topic nodejs --add-topic github \
   --add-topic automation --add-topic video-generation --add-topic video-automation \
-  --add-topic text-to-speech --add-topic tts --add-topic kokoro \
+  --add-topic text-to-speech --add-topic tts --add-topic chatterbox \
   --add-topic ffmpeg --add-topic chromium --add-topic groq \
   --add-topic llm --add-topic content-creation --add-topic social-media \
   --add-topic instagram-reels --add-topic short-form-video \
