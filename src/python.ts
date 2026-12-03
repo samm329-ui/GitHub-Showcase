@@ -1,7 +1,7 @@
 /**
  * Cross-platform Python resolution.
  *
- * The pipeline spawns Python for two jobs: Kokoro TTS synthesis and Lazy News
+ * The pipeline spawns Python for two jobs: Chatterbox-Turbo TTS synthesis and Lazy News
  * alignment. Users install Python through wildly different paths per OS
  * (system python, `python3`, Homebrew, the `py` launcher, a repo-local
  * virtual environment, or the `PYTHON` environment variable). Guessing
