@@ -587,6 +587,10 @@ async function main(): Promise<void> {
     const synthesized = await synthesizeSegments(plan.segments, audioDir, {
       voice: TTS_VOICE,
       speed: TTS_SPEED,
+      // One model load now serves every segment, so this stage can run for a
+      // few minutes with no other output. Report each finished chunk.
+      onProgress: (done, total, segmentId) =>
+        log(`  audio ${done}/${total} ready (${segmentId})`),
     });
     const anyPhonemes = synthesized.some(chunk => chunk.hasPhonemeTimings);
     if (!anyPhonemes) {

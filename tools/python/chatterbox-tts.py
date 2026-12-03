@@ -1,10 +1,11 @@
 """Chatterbox-Turbo (350M) TTS wrapper used by the showcase pipeline.
 
-Reads narration text from stdin (one chunk per invocation) and writes a WAV.
-The engine is the 350M English Turbo model from Resemble AI. It replaces the
-old 82M Kokoro ONNX wrapper without changing anything downstream: the caller
-still gets one measured PCM WAV per narration segment plus optional JSON
-metadata.
+Reads narration text from stdin and writes a WAV, or takes `--manifest` with a
+JSON list of `{text, output, metadata?}` items and synthesizes all of them in
+one process (one model load per video instead of one per segment). The engine
+is the 350M English Turbo model from Resemble AI. It replaces the old 82M
+Kokoro ONNX wrapper without changing anything downstream: the caller still gets
+one measured PCM WAV per narration segment plus optional JSON metadata.
 
 Voice and emotion
 -----------------
@@ -102,8 +103,72 @@ def _load_model(model_dir: str, device: str) -> "ChatterboxTurboTTS":
         ) from exc
 
 
+def _generate(model, text: str, args, reference: str):
+    """Synthesize one chunk and return (samples, sample_rate)."""
+    generate_kwargs = {
+        "temperature": args.temperature,
+        "top_p": args.top_p,
+        "repetition_penalty": args.repetition_penalty,
+    }
+    if reference:
+        generate_kwargs["audio_prompt_path"] = reference
+    wav = model.generate(text, **generate_kwargs)
+    samples = wav.squeeze(0).detach().cpu().numpy().astype(np.float32)
+    return samples, int(model.sr)
+
+
+def _write_metadata(
+    path: str, args, device: str, reference: str, sample_rate: int, samples, text: str
+) -> None:
+    payload = {
+        "engine": "chatterbox-turbo",
+        "model": args.model_dir or MODEL_REPO,
+        "device": device,
+        "voice": reference or "builtin",
+        "speed": args.speed,
+        "speedSupported": False,
+        "lang": args.lang,
+        "temperature": args.temperature,
+        "topP": args.top_p,
+        "repetitionPenalty": args.repetition_penalty,
+        "seed": args.seed,
+        "sampleRate": sample_rate,
+        "channels": 1,
+        "durationMs": round(len(samples) / float(sample_rate) * 1000.0, 2),
+        "phonemeTimings": 0,
+        "timingSource": "unavailable",
+        "characters": len(text),
+    }
+    with open(path, "w", encoding="utf-8") as handle:
+        json.dump(payload, handle, indent=2)
+
+
+def _run_batch(model, items, args, device: str, reference: str) -> None:
+    """Synthesize every manifest item with a single loaded model.
+
+    Progress goes to stdout as `PROGRESS <done> <total>` so the Node caller can
+    report it without buffering the whole run. A failing item aborts the batch;
+    the caller probes the files that already exist and retries only the rest.
+    """
+    total = len(items)
+    for index, item in enumerate(items, start=1):
+        text = str(item.get("text") or "").strip()
+        output = str(item.get("output") or "")
+        if not text:
+            raise SystemExit(f"Batch item {index} has no text.")
+        if not output:
+            raise SystemExit(f"Batch item {index} has no output path.")
+        os.makedirs(os.path.dirname(os.path.abspath(output)), exist_ok=True)
+        samples, sample_rate = _generate(model, text, args, reference)
+        sf.write(output, samples, sample_rate)
+        metadata = item.get("metadata")
+        if metadata:
+            _write_metadata(metadata, args, device, reference, sample_rate, samples, text)
+        print(f"PROGRESS {index} {total}", flush=True)
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Synthesize one narration chunk with Chatterbox-Turbo.")
+    parser = argparse.ArgumentParser(description="Synthesize narration chunks with Chatterbox-Turbo.")
     parser.add_argument(
         "--model-dir",
         default="",
@@ -131,18 +196,39 @@ def main() -> None:
     parser.add_argument("--top-p", type=float, default=0.95)
     parser.add_argument("--repetition-penalty", type=float, default=1.2)
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--output", required=True)
+    parser.add_argument("--output", default=None)
     parser.add_argument(
         "--metadata",
         default=None,
         help="Optional path for a JSON description of the generated audio.",
     )
+    parser.add_argument(
+        "--manifest",
+        default=None,
+        help=(
+            "JSON file with {items: [{text, output, metadata?}]}. The model is "
+            "loaded once and every item is synthesized in this process."
+        ),
+    )
     args = parser.parse_args()
     _force_utf8_streams()
 
-    text = sys.stdin.read().strip()
-    if not text:
-        raise SystemExit("No narration text was provided.")
+    batch_items = None
+    if args.manifest:
+        try:
+            # utf-8-sig tolerates a BOM, which PowerShell's Set-Content adds.
+            with open(args.manifest, "r", encoding="utf-8-sig") as handle:
+                batch_items = json.load(handle).get("items") or []
+        except (OSError, json.JSONDecodeError) as exc:
+            raise SystemExit(f"Could not read the batch manifest: {exc}")
+        if not batch_items:
+            raise SystemExit("Batch manifest contains no items.")
+    else:
+        text = sys.stdin.read().strip()
+        if not text:
+            raise SystemExit("No narration text was provided.")
+        if not args.output:
+            raise SystemExit("--output is required unless --manifest is used.")
 
     if args.lang not in ("en", "en-us", "en_US", "en-US"):
         print(
@@ -174,41 +260,14 @@ def main() -> None:
             "longer than 5 seconds (or set CHATTERBOX_REFERENCE)."
         )
 
-    generate_kwargs = {
-        "temperature": args.temperature,
-        "top_p": args.top_p,
-        "repetition_penalty": args.repetition_penalty,
-    }
-    if reference:
-        generate_kwargs["audio_prompt_path"] = reference
+    if batch_items is not None:
+        _run_batch(model, batch_items, args, device, reference)
+        return
 
-    wav = model.generate(text, **generate_kwargs)
-    samples = wav.squeeze(0).detach().cpu().numpy().astype(np.float32)
-    sample_rate = int(model.sr)
+    samples, sample_rate = _generate(model, text, args, reference)
     sf.write(args.output, samples, sample_rate)
-
     if args.metadata:
-        payload = {
-            "engine": "chatterbox-turbo",
-            "model": args.model_dir or MODEL_REPO,
-            "device": device,
-            "voice": reference or "builtin",
-            "speed": args.speed,
-            "speedSupported": False,
-            "lang": args.lang,
-            "temperature": args.temperature,
-            "topP": args.top_p,
-            "repetitionPenalty": args.repetition_penalty,
-            "seed": args.seed,
-            "sampleRate": sample_rate,
-            "channels": 1,
-            "durationMs": round(len(samples) / float(sample_rate) * 1000.0, 2),
-            "phonemeTimings": 0,
-            "timingSource": "unavailable",
-            "characters": len(text),
-        }
-        with open(args.metadata, "w", encoding="utf-8") as handle:
-            json.dump(payload, handle, indent=2)
+        _write_metadata(args.metadata, args, device, reference, sample_rate, samples, text)
 
 
 if __name__ == "__main__":

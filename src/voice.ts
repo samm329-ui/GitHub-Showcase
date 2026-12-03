@@ -1,4 +1,4 @@
-﻿import { execFile } from "node:child_process";
+﻿import { execFile, spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -199,18 +199,31 @@ export type SynthesizedChunk = AudioChunk & {
   hasPhonemeTimings: boolean;
 };
 
+type TtsContext = {
+  paths: TtsPaths;
+  python: string;
+  voice: string;
+  speed: number;
+  lang: string;
+};
+
 /**
- * Synthesize one chunk. Retries a small number of times; a failing chunk never
- * discards the chunks that already succeeded.
+ * Windows consoles inherit a legacy OEM code page, and Chatterbox tokenizes
+ * arbitrary narration text. Force UTF-8 for every Python stream and keep the
+ * Hugging Face progress bars off stderr.
  */
-export async function synthesizeChunk(
-  text: string,
-  outputWav: string,
-  options: SynthesizeOptions = {}
-): Promise<SynthesizedChunk> {
+const TTS_ENV: NodeJS.ProcessEnv = {
+  ...process.env,
+  PYTHONUTF8: "1",
+  PYTHONIOENCODING: "utf-8:replace",
+  HF_HUB_DISABLE_PROGRESS_BARS: "1",
+  TOKENIZERS_PARALLELISM: "false",
+};
+
+/** Resolve the interpreter and validate every input shared by all chunks. */
+async function ttsContext(options: SynthesizeOptions = {}): Promise<TtsContext> {
   const paths = await assertTtsAvailable();
   const python = await resolvePython();
-  const metadataPath = `${outputWav}.json`;
   const voice = options.voice ?? TTS_VOICE;
   const speed = options.speed ?? TTS_SPEED;
   const lang = options.lang ?? TTS_LANG;
@@ -224,6 +237,131 @@ export async function synthesizeChunk(
         "Set CHATTERBOX_VOICE to a >5s WAV or to \"builtin\"."
     );
   }
+  return { paths, python, voice, speed, lang };
+}
+
+function ttsArgs(ctx: TtsContext): string[] {
+  return [
+    ctx.paths.script,
+    "--model-dir", ctx.paths.modelDir,
+    "--device", ctx.paths.device,
+    "--reference", ctx.paths.reference,
+    "--voice", ctx.voice,
+    "--speed", String(ctx.speed),
+    "--lang", ctx.lang,
+    "--temperature", String(CHATTERBOX.temperature),
+    "--top-p", String(CHATTERBOX.topP),
+    "--repetition-penalty", String(CHATTERBOX.repetitionPenalty),
+    "--seed", String(CHATTERBOX.seed),
+  ];
+}
+
+/** Measure a written chunk and fold in the optional metadata sidecar. */
+async function readChunk(
+  outputWav: string,
+  speechText: string
+): Promise<SynthesizedChunk | null> {
+  if (!(await exists(outputWav))) return null;
+  let measured: AudioMeasurement;
+  try {
+    measured = await probeAudio(outputWav);
+  } catch {
+    // A partial or zero-length file from a crashed process is not a chunk.
+    return null;
+  }
+  let phonemeTimings = 0;
+  try {
+    phonemeTimings = Number(
+      JSON.parse(await fs.readFile(`${outputWav}.json`, "utf8")).phonemeTimings ?? 0
+    );
+  } catch {
+    phonemeTimings = 0;
+  }
+  await fs.rm(`${outputWav}.json`, { force: true });
+  return {
+    index: -1,
+    segmentId: "",
+    file: outputWav,
+    text: speechText,
+    durationMs: measured.durationMs,
+    sampleRate: measured.sampleRate,
+    channels: measured.channels,
+    startMs: 0,
+    endMs: measured.durationMs,
+    hasPhonemeTimings: phonemeTimings > 0,
+  };
+}
+
+/**
+ * Synthesize a whole narration in one Python process.
+ *
+ * Loading Chatterbox-Turbo costs far more than generating a line: one process
+ * per segment spent ~60s loading ~3 GB of weights six times. A manifest lets
+ * the wrapper load once and synthesize every item. It still emits per-segment
+ * audio, so the timeline and captions are identical.
+ */
+function runBatch(
+  ctx: TtsContext,
+  manifestPath: string,
+  expected: number,
+  onItem: (completed: number) => void,
+  timeoutMs: number
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(ctx.python, [...ttsArgs(ctx), "--manifest", manifestPath], {
+      windowsHide: true,
+      env: TTS_ENV,
+    });
+    let stderr = "";
+    let stdoutBuffer = "";
+
+    child.stdout?.setEncoding("utf8");
+    child.stdout?.on("data", (chunk: string) => {
+      stdoutBuffer += chunk;
+      const lines = stdoutBuffer.split("\n");
+      stdoutBuffer = lines.pop() ?? "";
+      for (const line of lines) {
+        const match = /^PROGRESS (\d+) (\d+)$/.exec(line.trim());
+        if (match) onItem(Number(match[1]));
+      }
+    });
+    child.stderr?.setEncoding("utf8");
+    child.stderr?.on("data", (chunk: string) => {
+      stderr = (stderr + chunk).slice(-20_000);
+    });
+    child.on("error", (error: Error) => reject(error));
+
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(new TtsError(`Batch synthesis timed out after ${Math.round(timeoutMs / 1000)}s.`));
+    }, timeoutMs);
+
+    child.on("close", code => {
+      clearTimeout(timer);
+      if (code === 0) {
+        // The wrapper prints one progress line per item; trust the files on
+        // disk over the counter so a missing last line cannot mislead us.
+        for (let done = 1; done <= expected; done += 1) onItem(done);
+        resolve();
+        return;
+      }
+      reject(new TtsError(describeProcessError(ctx.python, code ?? undefined, stderr)));
+    });
+
+    child.stdin?.end();
+  });
+}
+
+/**
+ * Synthesize one chunk. Retries a small number of times; a failing chunk never
+ * discards the chunks that already succeeded.
+ */
+export async function synthesizeChunk(
+  text: string,
+  outputWav: string,
+  options: SynthesizeOptions = {}
+): Promise<SynthesizedChunk> {
+  const ctx = await ttsContext(options);
 
   // Speech-only normalisation. Captions are built from `captionText` elsewhere
   // and never pass through this path.
@@ -233,65 +371,23 @@ export async function synthesizeChunk(
   }
 
   await fs.mkdir(path.dirname(outputWav), { recursive: true });
+  const metadataPath = `${outputWav}.json`;
 
   let lastError: unknown;
   for (let attempt = 0; attempt <= TTS_MAX_RETRIES; attempt += 1) {
     try {
       await run(
-        python,
-        [
-          paths.script,
-          "--model-dir", paths.modelDir,
-          "--device", paths.device,
-          "--reference", paths.reference,
-          "--voice", voice,
-          "--speed", String(speed),
-          "--lang", lang,
-          "--temperature", String(CHATTERBOX.temperature),
-          "--top-p", String(CHATTERBOX.topP),
-          "--repetition-penalty", String(CHATTERBOX.repetitionPenalty),
-          "--seed", String(CHATTERBOX.seed),
-          "--output", outputWav,
-          "--metadata", metadataPath,
-        ],
+        ctx.python,
+        [...ttsArgs(ctx), "--output", outputWav, "--metadata", metadataPath],
         {
           input: `${speechText}\n`,
           timeout: 300000,
-          // cmd.exe inherits a legacy OEM code page on Windows. Chatterbox's
-          // tokenizer/logs non-ASCII text, which can raise UnicodeEncodeError
-          // on stderr and surface as a hidden backend-construction failure.
-          // Force UTF-8 for all Python I/O and keep HF progress off stderr.
-          env: {
-            ...process.env,
-            PYTHONUTF8: "1",
-            PYTHONIOENCODING: "utf-8:replace",
-            HF_HUB_DISABLE_PROGRESS_BARS: "1",
-            TOKENIZERS_PARALLELISM: "false",
-          },
+          env: TTS_ENV,
         }
       );
-      const measured = await probeAudio(outputWav);
-      let phonemeTimings = 0;
-      try {
-        phonemeTimings = Number(
-          JSON.parse(await fs.readFile(metadataPath, "utf8")).phonemeTimings ?? 0
-        );
-      } catch {
-        phonemeTimings = 0;
-      }
-      await fs.rm(metadataPath, { force: true });
-      return {
-        index: -1,
-        segmentId: "",
-        file: outputWav,
-        text: speechText,
-        durationMs: measured.durationMs,
-        sampleRate: measured.sampleRate,
-        channels: measured.channels,
-        startMs: 0,
-        endMs: measured.durationMs,
-        hasPhonemeTimings: phonemeTimings > 0,
-      };
+      const chunk = await readChunk(outputWav, speechText);
+      if (!chunk) throw new TtsError(`Chatterbox-Turbo wrote no readable audio to ${outputWav}`);
+      return chunk;
     } catch (error) {
       lastError = error;
       await fs.rm(outputWav, { force: true });
@@ -394,9 +490,11 @@ export async function concatChunks(
 /* ------------------------------------------------------------------ */
 
 /**
- * One TTS request per narration segment. Segment boundaries are chosen by the
- * script planner, which already produces one idea per segment, so prosody and
- * pauses survive.
+ * Synthesize the whole narration. Every segment still gets its own WAV - the
+ * timeline, captions and pauses are unchanged - but one Python process loads
+ * the model once for all of them. A batch that dies is retried as a batch
+ * (skipping segments already written), and only as a last resort are the
+ * remaining lines synthesized one process at a time.
  */
 export async function synthesizeSegments(
   segments: NarrationSegment[],
@@ -404,16 +502,125 @@ export async function synthesizeSegments(
   options: SynthesizeOptions = {}
 ): Promise<SynthesizedChunk[]> {
   await fs.mkdir(audioDir, { recursive: true });
-  const chunks: SynthesizedChunk[] = [];
-  for (const [index, segment] of segments.entries()) {
-    const file = path.join(audioDir, `segment-${String(index + 1).padStart(3, "0")}.wav`);
-    const chunk = await synthesizeChunk(segment.spokenText, file, options);
-    chunks.push({ ...chunk, index, segmentId: segment.id });
+
+  const prepared = segments.map((segment, index) => {
+    const speechText = prepareTtsText(segment.spokenText);
+    if (!speechText.trim()) {
+      throw new TtsError(
+        `Narration segment ${segment.id || index + 1} was empty after speech normalisation.`
+      );
+    }
+    return {
+      index,
+      segment,
+      speechText,
+      file: path.join(audioDir, `segment-${String(index + 1).padStart(3, "0")}.wav`),
+    };
+  });
+  if (prepared.length === 0) return [];
+
+  const total = prepared.length;
+  let reported = 0;
+  const reportUpTo = (completed: number) => {
+    if (completed <= reported) return;
+    reported = Math.min(completed, total);
     try {
-      options.onProgress?.(index + 1, segments.length, segment.id);
+      options.onProgress?.(
+        reported,
+        total,
+        prepared[reported - 1]?.segment.id ?? `seg-${reported}`
+      );
     } catch {
       /* a failing reporter must never break narration */
     }
+  };
+
+  if (total === 1) {
+    const only = prepared[0];
+    const chunk = await synthesizeChunk(only.segment.spokenText, only.file, options);
+    reportUpTo(1);
+    return [{ ...chunk, index: 0, segmentId: only.segment.id }];
+  }
+
+  const ctx = await ttsContext(options);
+  const manifestPath = path.join(audioDir, ".tts-batch.json");
+  const isComplete = async (file: string) =>
+    (await exists(file)) && (await exists(`${file}.json`));
+  const pending = async () => {
+    const missing: typeof prepared = [];
+    for (const item of prepared) {
+      if (!(await isComplete(item.file))) missing.push(item);
+    }
+    return missing;
+  };
+
+  // A batch usually fails while loading the 3 GB checkpoint, which is a
+  // transient memory-tight condition. Retrying the *batch* costs one model
+  // load; falling back to one process per segment would pay that load for
+  // every remaining line on the slowest possible path. Only after the batch
+  // has failed repeatedly do we isolate lines individually.
+  const BATCH_ATTEMPTS = 3;
+  for (let attempt = 1; attempt <= BATCH_ATTEMPTS; attempt += 1) {
+    const missing = await pending();
+    if (missing.length === 0) break;
+    await fs.writeFile(
+      manifestPath,
+      JSON.stringify(
+        {
+          items: missing.map(item => ({
+            text: item.speechText,
+            output: item.file,
+            metadata: `${item.file}.json`,
+          })),
+        },
+        null,
+        2
+      ),
+      "utf8"
+    );
+    try {
+      await runBatch(
+        ctx,
+        manifestPath,
+        missing.length,
+        completed =>
+          // Progress counts the current manifest, which starts at the first
+          // unfinished item; translate back to the narration's absolute index.
+          reportUpTo(missing[Math.min(completed, missing.length) - 1].index + 1),
+        300_000 + missing.length * 180_000
+      );
+      break;
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      const firstLine = detail.split("\n")[0];
+      if (attempt === BATCH_ATTEMPTS) {
+        console.error(
+          `  batch synthesis failed after ${attempt} attempts; retrying per segment: ${firstLine}`
+        );
+      } else {
+        console.error(`  batch attempt ${attempt} failed; retrying: ${firstLine}`);
+      }
+    }
+  }
+  await fs.rm(manifestPath, { force: true });
+
+  const chunks: SynthesizedChunk[] = [];
+  let ready = 0;
+  for (const item of prepared) {
+    // The sidecar is written after the WAV, so its presence proves the audio
+    // is complete; a file left by a crashed process is regenerated instead.
+    const measured = (await isComplete(item.file))
+      ? await readChunk(item.file, item.speechText)
+      : null;
+    if (measured) {
+      chunks.push({ ...measured, index: item.index, segmentId: item.segment.id });
+      ready += 1;
+    } else {
+      const chunk = await synthesizeChunk(item.segment.spokenText, item.file, options);
+      chunks.push({ ...chunk, index: item.index, segmentId: item.segment.id });
+      ready += 1;
+    }
+    reportUpTo(ready);
   }
   return chunks;
 }
