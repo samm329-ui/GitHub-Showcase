@@ -61,5 +61,5 @@ material in a report.**
 
 - Non-deterministic Groq output and heuristic discovery ranking (documented
   limitations, not vulnerabilities)
-- Behaviour of third-party services (GitHub, Groq, Kokoro model hosting)
+- Behaviour of third-party services (GitHub, Groq, Chatterbox model hosting (Hugging Face))
 - Reports that require exposing a debugging port to the internet to reproduce
