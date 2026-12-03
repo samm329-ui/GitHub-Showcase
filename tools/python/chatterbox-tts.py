@@ -111,11 +111,11 @@ def _load_local_lean(model_dir: str, device: str) -> "ChatterboxTurboTTS":
     Two things differ from upstream `from_local`. First, every state dict is
     applied with `assign=True`, so the module parameters *are* the
     memory-mapped checkpoint tensors instead of a second private copy of every
-    weight; peak commit drops by roughly the size of the checkpoint (about
-    4 GB). Second, each shard is dropped as soon as it is applied. The model
-    and its output are identical; only the loading sequence differs, and it
-    lets the 350M checkpoint load on an 8 GB machine that the stock loader
-    pushes into the page file.
+    weight. Second, T3 is created on the meta device and each shard is dropped
+    as soon as it is applied, so no random initialisation of the 1.4 GB
+    transformer is ever allocated. The model and its output are identical;
+    only the loading sequence differs, and it lets the 350M checkpoint load on
+    an 8 GB machine that the stock loader pushes into the page file.
 
     Returns through the public loader if this chatterbox build exposes an
     unexpected API, so a future version still works.
@@ -155,14 +155,39 @@ def _load_local_lean(model_dir: str, device: str) -> "ChatterboxTurboTTS":
     hp.use_perceiver_resampler = False
     hp.emotion_adv = False
 
-    t3 = T3(hp)
-    _debug("t3 allocated")
+    # T3 is 1.4 GB of parameters. Building it normally allocates a random
+    # copy of every weight that is thrown away moments later by the
+    # assignment below, and that transient copy is what the OS refuses when
+    # the machine is busy. Meta tensors have shapes but no storage, so the
+    # parameters can be assigned straight from the checkpoint with no peak.
+    try:
+        with torch.device("meta"):
+            t3 = T3(hp)
+        _debug("t3 allocated (meta)")
+    except Exception:
+        t3 = T3(hp)
+        _debug("t3 allocated")
+
     state = load_file(ckpt / "t3_turbo_v1.safetensors")
     _debug(f"t3 weights read ({len(state)} entries)")
     if "model" in state.keys():
         state = state["model"][0]
     t3.load_state_dict(state, assign=True)
     _debug("t3 weights applied")
+
+    # A parameter or buffer that is still meta was not covered by the
+    # checkpoint. Rebuild with real storage rather than run on empty memory.
+    missing = [name for name, value in t3.named_parameters() if value.is_meta]
+    missing += [name for name, value in t3.named_buffers() if value.is_meta]
+    if missing:
+        print(
+            f"note: {len(missing)} T3 tensors were missing from the checkpoint; "
+            "rebuilding with standard allocation.",
+            file=sys.stderr,
+        )
+        t3 = T3(hp)
+        t3.load_state_dict(state, assign=True)
+        _debug("t3 rebuilt with real storage")
     del state
     gc.collect()
     del t3.tfmr.wte
