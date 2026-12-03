@@ -1,4 +1,4 @@
-﻿#!/bin/bash
+#!/bin/bash
 # Save GitHub Frame — double-click this on macOS to open the frame tuner.
 set -e
 cd "$(dirname "$0")/../../.."

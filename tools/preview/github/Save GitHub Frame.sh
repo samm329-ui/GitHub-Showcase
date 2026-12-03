@@ -1,4 +1,4 @@
-﻿#!/bin/bash
+#!/bin/bash
 # Save GitHub Frame — double-click this on Linux to open the frame tuner.
 # (.command is the macOS twin; both do the same thing.)
 set -e

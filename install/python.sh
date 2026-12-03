@@ -1,4 +1,4 @@
-﻿#!/bin/bash
+#!/bin/bash
 # GitHub Showcase / Lazy News — Python environment installer (Linux & macOS)
 # Windows: use install\python.bat
 #

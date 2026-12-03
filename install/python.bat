@@ -1,4 +1,4 @@
-﻿@echo off
+@echo off
 rem GitHub Showcase / Lazy News - Python environment installer (Windows)
 rem Linux/macOS: use install\python.sh
 rem
