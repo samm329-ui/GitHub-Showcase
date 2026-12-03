@@ -10,7 +10,7 @@ import { promisify } from "node:util";
 import { LONGFORM_DB_PATH, OUTPUT_DIR_LONGFORM, TEMP_DIR_LONGFORM, MASCOT_ASSETS, MUSIC_BED, SFX } from "./config.js";
 import { isCdpAvailable } from "../cdp.js";
 import { findChromeExecutable } from "../chrome-paths.js";
-import { kokoroPaths } from "../voice.js";
+import { ttsPaths } from "../voice.js";
 import { resolvePython } from "../python.js";
 import { reconcileDataset } from "./dataset-loader.js";
 import { verifyUsedAssets, productionAssetFiles } from "./music-manager.js";
@@ -48,19 +48,20 @@ export async function runPreflight(
   push("ffmpeg", await binaryWorks("ffmpeg", ["-version"]), "ffmpeg -version");
   push("ffprobe", await binaryWorks("ffprobe", ["-version"]), "ffprobe -version");
 
-  // Kokoro + Python
-  const kokoro = kokoroPaths();
-  push("kokoro-model", has(kokoro.model), kokoro.model);
-  push("kokoro-voices", has(kokoro.voices), kokoro.voices);
+  // Chatterbox-Turbo + Python
+  const tts = ttsPaths();
+  push("chatterbox-script", has(tts.script), tts.script);
+  if (tts.modelDir) push("chatterbox-model-dir", has(tts.modelDir), tts.modelDir);
+  if (tts.reference) push("chatterbox-reference", has(tts.reference), tts.reference);
   let pythonOk = false;
   let pythonDetail = "python not found";
   try {
-    pythonDetail = resolvePython(["kokoro_onnx", "soundfile", "numpy"]).command;
+    pythonDetail = resolvePython(["torch", "chatterbox", "soundfile", "numpy"]).command;
     pythonOk = true;
   } catch (error) {
     pythonDetail = (error as Error).message;
   }
-  push("python-kokoro", pythonOk, pythonDetail);
+  push("python-chatterbox", pythonOk, pythonDetail);
 
   // Groq credentials (existence only — never logged)
   const hasGroqKey = Boolean(process.env.GROQ_API_KEY) || Boolean((process.env.GROQ_API_KEYS ?? "").trim());
