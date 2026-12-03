@@ -36,7 +36,7 @@ import { matchPriorityCategories } from "./github.js";
  *
  * One chat-completion call receives the repository metadata, the typed fact
  * ledger, a trimmed README excerpt and the target length, and returns the
- * full script as JSON. Everything downstream of `NarrationPlan` — Kokoro,
+ * full script as JSON. Everything downstream of `NarrationPlan` — Chatterbox-Turbo,
  * timeline, captions, callouts, render, QA — is untouched.
  *
  * Minimal gates by design (this path replaces — not augments — the old
@@ -84,7 +84,7 @@ export type LlmScriptResult = {
 
 const MAX_EXCERPT_CHARS = 160;
 
-/** Characters GitHub READMEs and LLMs emit that Kokoro cannot pronounce. */
+/** Characters GitHub READMEs and LLMs emit that the TTS voice cannot pronounce. */
 const WEIRD_CHAR_MAP: [RegExp, string][] = [
   [/[\u2010\u2011\u2012\u2013]/g, "-"], // hyphens/en dash
   [/[\u2014\u2015]/g, ", "], // em dash → spoken pause
@@ -100,7 +100,7 @@ const WEIRD_CHAR_MAP: [RegExp, string][] = [
 const BARE_URL_TOKEN = /(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,}(?:\/[^\s)]*)+/g;
 
 /**
- * Normalise model-written text into what Kokoro can pronounce and what a
+ * Normalise model-written text into what the TTS engine can pronounce and what a
  * human would caption. Applied to BOTH spoken and caption text: the LLM must
  * never leak smart quotes, non-breaking hyphens, or a domain path into the
  * audio or onto the screen.
