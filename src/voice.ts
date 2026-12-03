@@ -559,7 +559,7 @@ export async function synthesizeSegments(
   // load; falling back to one process per segment would pay that load for
   // every remaining line on the slowest possible path. Only after the batch
   // has failed repeatedly do we isolate lines individually.
-  const BATCH_ATTEMPTS = 3;
+  const BATCH_ATTEMPTS = 4;
   for (let attempt = 1; attempt <= BATCH_ATTEMPTS; attempt += 1) {
     const missing = await pending();
     if (missing.length === 0) break;
@@ -598,7 +598,13 @@ export async function synthesizeSegments(
           `  batch synthesis failed after ${attempt} attempts; retrying per segment: ${firstLine}`
         );
       } else {
-        console.error(`  batch attempt ${attempt} failed; retrying: ${firstLine}`);
+        // A model load can be refused once while the machine is busy and then
+        // succeed moments later. Retry quietly with a little backoff; the
+        // operator does not need a stack trace, just a finished video.
+        console.error(
+          `  voice engine did not start; retrying automatically (${attempt + 1}/${BATCH_ATTEMPTS})`
+        );
+        await new Promise(resolve => setTimeout(resolve, 5000 * attempt));
       }
     }
   }

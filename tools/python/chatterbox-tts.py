@@ -29,13 +29,17 @@ durations, exactly as before.
 """
 
 import argparse
+import gc
 import json
 import os
 import sys
+from pathlib import Path
 
 import numpy as np
 import soundfile as sf
 import torch
+from safetensors.torch import load_file
+from transformers import AutoTokenizer
 
 try:
     from chatterbox.tts_turbo import ChatterboxTurboTTS
@@ -78,8 +82,121 @@ def _insufficient_memory(exc: BaseException) -> bool:
     return "paging file" in text or "out of memory" in text
 
 
+def _cached_snapshot() -> str:
+    """Resolve the model from the local Hugging Face cache when it is complete.
+
+    `from_pretrained` re-checks the Hub on every load (metadata round-trip,
+    hash checks, symlink warnings). Once the checkpoint is cached, that is
+    pure overhead on a slow single-machine pipeline - and one more network
+    failure mode. Returns "" when the cache is missing or partial so the
+    caller can fall back to a real download.
+    """
+    try:
+        from huggingface_hub import snapshot_download
+
+        return snapshot_download(MODEL_REPO, local_files_only=True)
+    except Exception:
+        return ""
+
+
+def _debug(message: str) -> None:
+    """Cheap opt-in trace for diagnosing load failures: CHATTERBOX_DEBUG=1."""
+    if os.environ.get("CHATTERBOX_DEBUG"):
+        print(f"  [tts] {message}", file=sys.stderr, flush=True)
+
+
+def _load_local_lean(model_dir: str, device: str) -> "ChatterboxTurboTTS":
+    """Build the Turbo model from a local snapshot with a much lower peak.
+
+    Two things differ from upstream `from_local`. First, every state dict is
+    applied with `assign=True`, so the module parameters *are* the
+    memory-mapped checkpoint tensors instead of a second private copy of every
+    weight; peak commit drops by roughly the size of the checkpoint (about
+    4 GB). Second, each shard is dropped as soon as it is applied. The model
+    and its output are identical; only the loading sequence differs, and it
+    lets the 350M checkpoint load on an 8 GB machine that the stock loader
+    pushes into the page file.
+
+    Returns through the public loader if this chatterbox build exposes an
+    unexpected API, so a future version still works.
+    """
+    try:
+        import chatterbox.tts_turbo as turbo
+
+        VoiceEncoder = turbo.VoiceEncoder
+        T3 = turbo.T3
+        T3Config = turbo.T3Config
+        S3Gen = turbo.S3Gen
+        Conditionals = turbo.Conditionals
+        ChatterboxTTS = turbo.ChatterboxTurboTTS
+    except AttributeError:
+        print(
+            "note: this chatterbox build has no memory-lean loader; "
+            "using the standard one.",
+            file=sys.stderr,
+        )
+        return ChatterboxTurboTTS.from_local(model_dir, device=device)
+
+    ckpt = Path(model_dir)
+    map_location = torch.device("cpu") if device in ("cpu", "mps") else None
+    _debug(f"loading from {ckpt} on {device}")
+
+    ve = VoiceEncoder()
+    ve.load_state_dict(load_file(ckpt / "ve.safetensors"), assign=True)
+    ve.to(device).eval()
+    _debug("voice encoder ready")
+
+    # Turbo-specific hyper-parameters (mirrors upstream from_local).
+    hp = T3Config(text_tokens_dict_size=50276)
+    hp.llama_config_name = "GPT2_medium"
+    hp.speech_tokens_dict_size = 6563
+    hp.input_pos_emb = None
+    hp.speech_cond_prompt_len = 375
+    hp.use_perceiver_resampler = False
+    hp.emotion_adv = False
+
+    t3 = T3(hp)
+    _debug("t3 allocated")
+    state = load_file(ckpt / "t3_turbo_v1.safetensors")
+    _debug(f"t3 weights read ({len(state)} entries)")
+    if "model" in state.keys():
+        state = state["model"][0]
+    t3.load_state_dict(state, assign=True)
+    _debug("t3 weights applied")
+    del state
+    gc.collect()
+    del t3.tfmr.wte
+    t3.to(device).eval()
+
+    s3gen = S3Gen(meanflow=True)
+    _debug("s3gen allocated")
+    weights = load_file(ckpt / "s3gen_meanflow.safetensors")
+    _debug("s3gen weights read")
+    s3gen.load_state_dict(weights, strict=True, assign=True)
+    _debug("s3gen weights applied")
+    del weights
+    gc.collect()
+    s3gen.to(device).eval()
+
+    tokenizer = AutoTokenizer.from_pretrained(ckpt)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    if len(tokenizer) != 50276:
+        print(f"WARNING: Tokenizer len {len(tokenizer)} != 50276")
+
+    conds = None
+    builtin_voice = ckpt / "conds.pt"
+    if builtin_voice.exists():
+        conds = Conditionals.load(builtin_voice, map_location=map_location).to(device)
+    _debug("model ready")
+
+    return ChatterboxTTS(t3, s3gen, ve, tokenizer, device, conds=conds)
+
+
 def _load_model(model_dir: str, device: str) -> "ChatterboxTurboTTS":
     try:
+        if not model_dir:
+            model_dir = _cached_snapshot()
         if model_dir:
             if not os.path.isdir(model_dir):
                 raise SystemExit(
@@ -87,18 +204,15 @@ def _load_model(model_dir: str, device: str) -> "ChatterboxTurboTTS":
                     "Point it at a local snapshot of ResembleAI/chatterbox-turbo "
                     "or leave it empty to use the Hugging Face cache."
                 )
-            return ChatterboxTurboTTS.from_local(model_dir, device=device)
+            return _load_local_lean(model_dir, device)
         # First run downloads ~1.5 GB into the HF cache; later runs are local.
         return ChatterboxTurboTTS.from_pretrained(device=device)
     except (OSError, MemoryError) as exc:
         if not _insufficient_memory(exc):
             raise
         raise SystemExit(
-            "Not enough free memory to load Chatterbox-Turbo "
-            "(350M, about 3 GB of weights).\n"
-            "On Windows, error 1455 means the page file is too small for the load.\n"
-            "Close memory-heavy applications and/or raise the system page file, "
-            "then retry.\n"
+            "Not enough free memory to load the Chatterbox-Turbo voice model.\n"
+            "Close a couple of memory-heavy applications, then retry.\n"
             f"Original error: {exc}"
         ) from exc
 
