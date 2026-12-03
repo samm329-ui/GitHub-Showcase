@@ -153,18 +153,46 @@ export const MAX_REPEATED_TEMPLATE_USAGE = 2;
 /* ------------------------------------------------------------------ */
 
 /**
- * Configurable narrator preset. `am_fenrir` is the locked baseline voice â€”
- * auditioned against `am_liam`, `am_puck` and `am_michael` on the identical
- * script in `samples/voice/`. Speed 1.0 vs 1.05 is tuned by listening; the
- * *delivery* (young, curious, conversational) comes from the writing, the
- * punctuation and the brief measured pauses between segments, not from an
- * emotion knob â€” Kokoro has none.
+ * Configurable narrator preset for the GitHub mascot (the young developer in
+ * the red hoodie). The locked baseline voice is the `am_fenrir` sample that won
+ * the identical-script listening test; it is committed as the Chatterbox-Turbo
+ * reference clip at `assets/github/voice/mascot-reference.wav` so the character
+ * keeps its voice while the new engine supplies the emotional delivery.
+ *
+ * Chatterbox-Turbo (350M) has no `speed` control: the field stays in the preset
+ * for pipeline/metadata compatibility and is forwarded to the wrapper, which
+ * reports it as unsupported instead of faking a change. Voice, pace and tone
+ * come from the reference clip, the script's punctuation and the measured
+ * inter-segment pauses. Set `CHATTERBOX_VOICE` (or `CHATTERBOX_REFERENCE`) to
+ * audition another >5s clip; `"builtin"` uses the checkpoint's own voice.
  */
+const MASCOT_VOICE_REFERENCE = path.join(ROOT, "assets", "github", "voice", "mascot-reference.wav");
+const DEFAULT_VOICE = fs.existsSync(MASCOT_VOICE_REFERENCE) ? MASCOT_VOICE_REFERENCE : "builtin";
+
 export const VOICE_PRESET = {
-  id: process.env.KOKORO_VOICE ?? "am_fenrir",
-  /** 1.0 is natural conversational speed; the voice must not sound rushed. */
-  speed: readNumber(process.env.KOKORO_SPEED, 1.0),
-  language: process.env.KOKORO_LANG ?? "en-us",
+  id: process.env.CHATTERBOX_VOICE ?? process.env.KOKORO_VOICE ?? DEFAULT_VOICE,
+  /** 1.0 is the natural conversational pace; Turbo ignores it (documented above). */
+  speed: readNumber(process.env.CHATTERBOX_SPEED ?? process.env.KOKORO_SPEED, 1.0),
+  language: process.env.CHATTERBOX_LANG ?? process.env.KOKORO_LANG ?? "en-us",
+} as const;
+
+/**
+ * Chatterbox-Turbo engine settings. The 350M model deliberately has no
+ * `exaggeration`/`cfg_weight` support (its source warns those are ignored);
+ * emotional delivery comes from the reference clip plus paralinguistic tags
+ * such as `[laugh]` in the authored speech text.
+ */
+export const CHATTERBOX = {
+  /** Local HF snapshot dir. Empty = `from_pretrained` (HF cache, downloaded once). */
+  modelDir: process.env.CHATTERBOX_MODEL_DIR ?? "",
+  /** `auto` picks CUDA -> MPS -> CPU; pin with `cuda`/`cpu`/`mps`. */
+  device: process.env.CHATTERBOX_DEVICE ?? "auto",
+  /** Optional >5s WAV carrying the exact timbre/emotion to clone. */
+  reference: process.env.CHATTERBOX_REFERENCE ?? "",
+  temperature: readNumber(process.env.CHATTERBOX_TEMPERATURE, 0.8),
+  topP: readNumber(process.env.CHATTERBOX_TOP_P, 0.95),
+  repetitionPenalty: readNumber(process.env.CHATTERBOX_REPETITION_PENALTY, 1.2),
+  seed: readNumber(process.env.CHATTERBOX_SEED, 0),
 } as const;
 
 /** Backwards-compatible views onto the preset, used across the pipeline. */
