@@ -7,7 +7,7 @@
  * unrelated words.
  *
  * Casing is never a reason for a mispronunciation: "CLI", "cli" and "Cli"
- * all become "C L I". Lowercase acronyms are the worst case for Kokoro —
+ * all become "C L I". Lowercase acronyms are the worst case for TTS —
  * it reads "cli" as "KLI" and "llm" as "LM". Entries are case-insensitive
  * by default. `matchMode: "exact"` is reserved for tokens that are also
  * ordinary English words (e.g. "rag", "go", "rest") and must only be
