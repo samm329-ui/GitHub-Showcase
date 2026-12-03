@@ -47,7 +47,7 @@ import { evaluateScriptability } from "./scriptability.js";
 import { evaluateScriptQuality } from "./script-quality.js";
 import { validateScript } from "./narration.js";
 import {
-  kokoroPaths,
+  ttsPaths,
   concatChunks,
   synthesizeSegments,
   toTimedChunks,
@@ -591,7 +591,7 @@ async function main(): Promise<void> {
     const anyPhonemes = synthesized.some(chunk => chunk.hasPhonemeTimings);
     if (!anyPhonemes) {
       log(
-        "  the installed Kokoro model exposes no duration predictor, so caption timing " +
+        "  Chatterbox-Turbo exposes no phoneme timings, so caption timing " +
           "uses measured chunk durations with syllable and punctuation weighting."
       );
     }
@@ -613,11 +613,17 @@ async function main(): Promise<void> {
         `Narration is ${audioSeconds.toFixed(1)}s which exceeds the 58s maximum. Shorten the script instead of speeding it up.`
       );
     }
-    // Phase 3: record exactly which voice, speed and model produced this audio.
-    const kokoro = kokoroPaths();
+    // Record exactly which engine, voice, device and model produced this audio.
+    const tts = ttsPaths();
     await writeJson(path.join(runDir, "render-metadata.json"), {
       voice: { ...VOICE_PRESET },
-      kokoro: { model: kokoro.model, voices: kokoro.voices },
+      chatterbox: {
+        engine: "chatterbox-turbo",
+        model: tts.modelDir || "huggingface-cache:ResembleAI/chatterbox-turbo",
+        device: tts.device,
+        reference: tts.reference || VOICE_PRESET.id,
+        script: tts.script,
+      },
       video: {
         width: VIEWPORT.width,
         height: VIEWPORT.height,
