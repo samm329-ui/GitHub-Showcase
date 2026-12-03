@@ -33,9 +33,9 @@ npm run check
 npm test
 ```
 
-The Python installer downloads the Kokoro model files into `models/kokoro/`
-once. If you already have them, set `KOKORO_MODEL` / `KOKORO_VOICES` or
-`SKIP_MODELS=1`. See [install/README.md](install/README.md) for troubleshooting
+The Python installer prefetches the Chatterbox-Turbo 350M checkpoint into the
+Hugging Face cache once. If you already have it, set `SKIP_MODELS=1`; pin a local
+snapshot with `CHATTERBOX_MODEL_DIR`. See [install/README.md](install/README.md) for troubleshooting
 and [docs/configuration.md](docs/configuration.md) for every environment
 variable.
 
