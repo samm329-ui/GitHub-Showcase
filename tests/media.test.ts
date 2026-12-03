@@ -20,7 +20,7 @@ import { enriched } from "./helpers.js";
  * Renders a short stationary-card video with a real narration track and checks
  * the finished MP4 with ffprobe. This is the test that proves the composition
  * and the encoder agree, so it needs FFmpeg and FFprobe on PATH. It does not
- * need Chromium or Kokoro: the audio is synthesised locally with ffmpeg.
+ * need Chromium or Chatterbox: the audio is synthesised locally with ffmpeg.
  */
 
 const workDir = path.join(os.tmpdir(), "showcase-e2e");
