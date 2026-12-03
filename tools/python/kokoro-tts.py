@@ -1,4 +1,9 @@
-"""Kokoro TTS wrapper used by the showcase pipeline.
+"""LEGACY / UNUSED — kept for reference only.
+
+The pipeline now calls `tools/python/chatterbox-tts.py`. This file is not
+referenced by src/voice.ts and requires the removed `kokoro-onnx` package.
+
+Kokoro TTS wrapper used by the showcase pipeline.
 
 Reads narration text from stdin (one chunk per invocation) and writes a WAV
 file. The speed, voice and language are configurable so they can be auditioned
@@ -18,6 +23,52 @@ import sys
 import soundfile as sf
 from kokoro_onnx import Kokoro
 
+try:
+    import phonemizer
+except ImportError:  # pragma: no cover - kokoro-onnx always pulls it in
+    phonemizer = None
+
+
+def _force_utf8_streams() -> None:
+    """Never let a legacy console code page turn a log line into a crash.
+
+    phonemizer logs non-ASCII phonemes and punctuation. Under cmd.exe the
+    inherited code page cannot always encode them, and the resulting
+    UnicodeEncodeError is raised while the espeak backend is being built --
+    where it is easy to mistake for a phonemizer/backend failure.
+    """
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors="replace")
+
+
+def _create_timed(kokoro, text, voice, speed, lang):
+    """Synthesize once, then once more with a fresh phonemizer backend.
+
+    The installed phonemizer caches espeak backend instances. A backend that
+    failed mid-construction can leave that cache unusable for the rest of the
+    process, so a second attempt drops the cache before retrying.
+    """
+    try:
+        return kokoro.create_timed(
+            text,
+            voice=voice,
+            speed=speed,
+            lang=lang,
+        )
+    except Exception:
+        clear = getattr(phonemizer, "clear_backends_cache", None)
+        if clear is None:
+            raise
+        clear()
+        return kokoro.create_timed(
+            text,
+            voice=voice,
+            speed=speed,
+            lang=lang,
+        )
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Synthesize one narration chunk.")
@@ -33,6 +84,7 @@ def main() -> None:
         help="Optional path for a JSON description of the generated audio.",
     )
     args = parser.parse_args()
+    _force_utf8_streams()
 
     if not 0.5 <= args.speed <= 2.0:
         raise SystemExit(
@@ -45,7 +97,8 @@ def main() -> None:
 
     kokoro = Kokoro(args.model, args.voices)
 
-    samples, sample_rate, timings = kokoro.create_timed(
+    samples, sample_rate, timings = _create_timed(
+        kokoro,
         text,
         voice=args.voice,
         speed=args.speed,
