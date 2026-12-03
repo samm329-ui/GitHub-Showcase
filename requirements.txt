@@ -7,6 +7,10 @@
 # cache; `install/python.*` can prefetch it, and `CHATTERBOX_MODEL_DIR` can pin
 # a local snapshot instead. Python >= 3.10 is required by chatterbox-tts.
 chatterbox-tts>=0.1.7
+# Perth (Chatterbox's watermarker) imports pkg_resources, which setuptools 81+
+# removed. Without this pin PerthImplicitWatermarker becomes None and model
+# construction fails with "NoneType is not callable".
+setuptools<81
 
 soundfile>=0.12
 numpy>=1.26
