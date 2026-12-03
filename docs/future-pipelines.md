@@ -10,7 +10,7 @@
 
 The project is evolving from a single-purpose video generator into a four-track
 pipeline family. All four tracks share the same engine and the same rules:
-Kokoro TTS (measure audio first), captions + speech separated by `src/tts-text.ts`,
+Chatterbox-Turbo 350M TTS (measure audio first), captions + speech separated by `src/tts-text.ts`,
 real browser screenshots over CDP, Chromium â†’ FFmpeg render, QA gate, `node:sqlite`
 history, human gates for news. The four tracks:
 
@@ -68,7 +68,7 @@ multi-speaker). The gaps are concrete, not architectural:
 | News fact/ledger correctness | ðŸŸ¢ | Gates A/B already enforced â€” weekly reuse keeps them |
 | De-duplication of stories | ðŸŸ¢ | Fingerprint exclusion exists in `NewsHistory.excludedStoryFingerprints()` |
 | Two speakers per episode | ðŸ”´ | `VOICE_PRESET` is a single voice; no roleâ†’voice mapping anywhere |
-| Cloned voices | ðŸ”´ | **Kokoro cannot clone voices.** Fixed voices only: `am_fenrir`, `am_liam`, `am_michael`, `am_puck` (already in `samples/voice/`) |
+| Cloned voices | ðŸ”´ | **Chatterbox-Turbo clones voices from a >5s reference clip; committed clips cover both current presenters.** Fixed voices only: `am_fenrir`, `am_liam`, `am_michael`, `am_puck` (already in `samples/voice/`) |
 | Multi-speaker script format | ðŸ”´ | `EpisodeScript` has no `speaker` field per narration line |
 | Weekly roll-up selector | ðŸ”´ | Nothing groups episodes by ISO week or marks "already in this week's compilation" |
 | ~56 min render budget / long-form QA | ðŸ”´ | Everything assumes â‰¤ ~90 s clips |
@@ -181,7 +181,7 @@ Three coherent positions:
 | **P2** | Pipeline 3 prerequisites: dataset enrichment (repo metadata, audio copy-in, per-segment timing) + compilation bookkeeping | ~1 day |
 | **P3** | Pipeline 3: compilation renderer (16:9, chapters, intro/outro); select top-5 completed repos | ~3â€“5 days |
 | **P4** | Pipeline 3 QA + end-to-end compile | ~1 day |
-| **P5** | Pipeline 4: multi-speaker script + roleâ†’voice mapping (2 Kokoro voices, English) | ~1â€“2 days |
+| **P5** | Pipeline 4: multi-speaker script + roleâ†’voice mapping (2 reference-clip voices, English) | ~1â€“2 days |
 | **P6** | Pipeline 4: weekly roll-up CLI (group episodes by ISO week, exclude already-compiled) | ~1 day |
 | **P7** | Pipeline 4 QA + end-to-end weekly | ~1â€“2 days |
 | **P8 (optional)** | Cloned voices â€” model selection + license/consent review | weeks, uncertain |
@@ -203,7 +203,7 @@ plus multi-voice casting.
 3. **Pipeline 3 ordering** â€” by stars, by completion date, or by score?
 4. **Compilation bookkeeping** â€” table in `db/showcase-history.db`
    (`compilation_runs` + `compilation_members`) â€” OK?
-5. **Pipeline 4 cast** â€” two Kokoro voices (am_fenrir + am_michael) or cloned
+5. **Pipeline 4 cast** â€” the committed reference clips (mascot + commentator) or new auditioned
    voices? If cloned: which model and whose voice?
 6. **Weekly format** â€” any repeating segments (intro/outro/sponsor), any target
    chapter structure?
@@ -227,7 +227,7 @@ plus multi-voice casting.
 - Live preview: `tools/preview/`
 - Visual overrides: `src/visual-overrides.ts`
 - Bundled fonts: `assets/shared/fonts/`
-- Kokoro voices: `samples/voice/` (am_fenrir, am_liam, am_michael, am_puck)
+- Voice reference clips: `assets/github/voice/`, `assets/news/voice/`; auditions in `samples/`
 
 ---
 
