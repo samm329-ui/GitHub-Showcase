@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import {
+  CHATTERBOX,
   TTS_LANG,
   TTS_MAX_RETRIES,
   TTS_PAUSE_BETWEEN_SEGMENTS_MS,
@@ -20,7 +21,27 @@ type RunOptions = {
   input?: string;
   timeout?: number;
   maxBuffer?: number;
+  env?: NodeJS.ProcessEnv;
 };
+
+/**
+ * Keep both ends of a failed child process' output. Python tracebacks are
+ * chained ("During handling of the above exception..."), so the first block
+ * can be a misleading cache KeyError while the real cause is in the tail.
+ */
+function describeProcessError(
+  command: string,
+  code: string | number | undefined,
+  output: string
+): string {
+  const text = String(output);
+  const half = 3000;
+  const shown =
+    text.length <= half * 2
+      ? text
+      : `${text.slice(0, half)}\n... [${text.length - half * 2} chars omitted] ...\n${text.slice(-half)}`;
+  return `${command} exited with code ${code ?? "?"}: ${shown}`;
+}
 
 /** `execFile` with an explicit signature; the promisified overloads are ambiguous. */
 function run(
@@ -37,12 +58,14 @@ function run(
         maxBuffer: options.maxBuffer ?? 20 * 1024 * 1024,
         timeout: options.timeout,
         windowsHide: true,
+        env: options.env,
       },
       (error, stdout, stderr) => {
         if (error) {
+          const code = (error as NodeJS.ErrnoException & { code?: number | string }).code;
           reject(
             new Error(
-              `${command} exited with code ${(error as NodeJS.ErrnoException & { code?: number | string }).code ?? "?"}: ${String(stderr || error.message).slice(0, 800)}`
+              describeProcessError(command, code, stderr || error.message)
             )
           );
           return;
@@ -56,20 +79,30 @@ function run(
   });
 }
 
-export type KokoroPaths = {
-  model: string;
-  voices: string;
+export type TtsPaths = {
+  /** Python wrapper that owns model loading and synthesis. */
   script: string;
+  /** Local Hugging Face snapshot dir; empty means use the HF cache/download. */
+  modelDir: string;
+  /** `auto` | `cuda` | `cpu` | `mps`. */
+  device: string;
+  /** Optional >5s WAV that carries the reference voice/emotion. */
+  reference: string;
 };
 
-export function kokoroPaths(): KokoroPaths {
+export function ttsPaths(): TtsPaths {
   const root = process.cwd();
   return {
-    model: process.env.KOKORO_MODEL ?? path.join(root, "models", "kokoro", "kokoro-v1.0.int8.onnx"),
-    voices: process.env.KOKORO_VOICES ?? path.join(root, "models", "kokoro", "voices-v1.0.bin"),
-    script: path.join(root, "tools", "python", "kokoro-tts.py"),
+    script: path.join(root, "tools", "python", "chatterbox-tts.py"),
+    modelDir: CHATTERBOX.modelDir ? path.resolve(CHATTERBOX.modelDir) : "",
+    device: CHATTERBOX.device,
+    reference: CHATTERBOX.reference ? path.resolve(CHATTERBOX.reference) : "",
   };
 }
+
+/** @deprecated Use `ttsPaths()`. Kept so older integrations still resolve. */
+export const kokoroPaths = ttsPaths;
+export type KokoroPaths = TtsPaths;
 
 export class TtsError extends Error {
   constructor(message: string, readonly stage = "tts") {
@@ -121,26 +154,29 @@ export async function probeAudio(file: string): Promise<AudioMeasurement> {
 
 export async function resolvePython(): Promise<string> {
   try {
-    return resolvePythonSpec(["kokoro_onnx", "soundfile"]).command;
+    return resolvePythonSpec(["torch", "chatterbox", "soundfile", "numpy"]).command;
   } catch (error) {
     throw new TtsError((error as Error).message);
   }
 }
 
-export async function assertKokoroAvailable(): Promise<KokoroPaths> {
-  const paths = kokoroPaths();
-  if (!(await exists(paths.model)) || !(await exists(paths.voices))) {
-    throw new TtsError(
-      `Kokoro files were not found: ${paths.model}, ${paths.voices}. ` +
-        "Set KOKORO_MODEL and KOKORO_VOICES to point at them."
-    );
-  }
+export async function assertTtsAvailable(): Promise<TtsPaths> {
+  const paths = ttsPaths();
   if (!(await exists(paths.script))) {
-    throw new TtsError(`Kokoro wrapper script is missing: ${paths.script}`);
+    throw new TtsError(`Chatterbox wrapper script is missing: ${paths.script}`);
+  }
+  if (paths.modelDir && !(await exists(paths.modelDir))) {
+    throw new TtsError(`CHATTERBOX_MODEL_DIR does not exist: ${paths.modelDir}`);
+  }
+  if (paths.reference && !(await exists(paths.reference))) {
+    throw new TtsError(`CHATTERBOX_REFERENCE does not exist: ${paths.reference}`);
   }
   await resolvePython();
   return paths;
 }
+
+/** @deprecated Use `assertTtsAvailable()`. */
+export const assertKokoroAvailable = assertTtsAvailable;
 
 /* ------------------------------------------------------------------ */
 /* Synthesis                                                           */
@@ -172,12 +208,22 @@ export async function synthesizeChunk(
   outputWav: string,
   options: SynthesizeOptions = {}
 ): Promise<SynthesizedChunk> {
-  const paths = await assertKokoroAvailable();
+  const paths = await assertTtsAvailable();
   const python = await resolvePython();
   const metadataPath = `${outputWav}.json`;
   const voice = options.voice ?? TTS_VOICE;
   const speed = options.speed ?? TTS_SPEED;
   const lang = options.lang ?? TTS_LANG;
+
+  // A path-like voice is a reference clip, not a Kokoro-style voice id. Never
+  // silently degrade to the built-in voice when the chosen character voice is
+  // missing — that is a visible change in the narrator.
+  if (voice !== "builtin" && /[\\/]|\.wav$/i.test(voice) && !(await exists(path.resolve(voice)))) {
+    throw new TtsError(
+      `Reference voice clip was not found: ${voice}. ` +
+        "Set CHATTERBOX_VOICE to a >5s WAV or to \"builtin\"."
+    );
+  }
 
   // Speech-only normalisation. Captions are built from `captionText` elsewhere
   // and never pass through this path.
@@ -195,15 +241,34 @@ export async function synthesizeChunk(
         python,
         [
           paths.script,
-          "--model", paths.model,
-          "--voices", paths.voices,
+          "--model-dir", paths.modelDir,
+          "--device", paths.device,
+          "--reference", paths.reference,
           "--voice", voice,
           "--speed", String(speed),
           "--lang", lang,
+          "--temperature", String(CHATTERBOX.temperature),
+          "--top-p", String(CHATTERBOX.topP),
+          "--repetition-penalty", String(CHATTERBOX.repetitionPenalty),
+          "--seed", String(CHATTERBOX.seed),
           "--output", outputWav,
           "--metadata", metadataPath,
         ],
-        { input: `${speechText}\n`, timeout: 300000 }
+        {
+          input: `${speechText}\n`,
+          timeout: 300000,
+          // cmd.exe inherits a legacy OEM code page on Windows. Chatterbox's
+          // tokenizer/logs non-ASCII text, which can raise UnicodeEncodeError
+          // on stderr and surface as a hidden backend-construction failure.
+          // Force UTF-8 for all Python I/O and keep HF progress off stderr.
+          env: {
+            ...process.env,
+            PYTHONUTF8: "1",
+            PYTHONIOENCODING: "utf-8:replace",
+            HF_HUB_DISABLE_PROGRESS_BARS: "1",
+            TOKENIZERS_PARALLELISM: "false",
+          },
+        }
       );
       const measured = await probeAudio(outputWav);
       let phonemeTimings = 0;
@@ -234,7 +299,7 @@ export async function synthesizeChunk(
   }
   const detail =
     lastError instanceof Error ? lastError.message : String(lastError);
-  throw new TtsError(`Kokoro failed after ${TTS_MAX_RETRIES + 1} attempts: ${detail}`);
+  throw new TtsError(`Chatterbox-Turbo failed after ${TTS_MAX_RETRIES + 1} attempts: ${detail}`);
 }
 
 /** Minimal silence, used to join chunks without a hard click. */
@@ -296,7 +361,7 @@ export async function concatChunks(
 
   const sampleRate = chunks[0].sampleRate;
   if (chunks.some(chunk => chunk.sampleRate !== sampleRate)) {
-    throw new TtsError("Kokoro returned chunks with mismatched sample rates.");
+    throw new TtsError("Chatterbox-Turbo returned chunks with mismatched sample rates.");
   }
 
   const schedule = pauseSchedule(chunks.length, segments, pauseMs);
