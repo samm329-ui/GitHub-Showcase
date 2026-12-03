@@ -354,14 +354,14 @@ export type ScriptValidation = {
 /**
  * Voice preset for the TTS narrator (see `VOICE_PRESET` in config.ts).
  * Recorded with the render metadata so every video states exactly which
- * Kokoro voice, speed and language produced its audio.
+ * Chatterbox-Turbo voice, speed and language produced its audio.
  */
 export type VoicePreset = {
-  /** Kokoro voice id, e.g. "am_liam". */
+  /** Reference clip path or "builtin" (legacy Kokoro ids remain readable). */
   id: string;
-  /** Speech rate multiplier (1.0 = natural). */
+  /** Kept for compatibility; Chatterbox-Turbo has no speed control. */
   speed: number;
-  /** Kokoro language code, e.g. "en-us". */
+  /** Language code, e.g. "en-us" (Turbo is English-only). */
   language: string;
 };
 
