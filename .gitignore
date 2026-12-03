@@ -9,6 +9,7 @@ db/*.db-wal
 dataset/*
 !dataset/README.md
 models/kokoro/
+models/chatterbox/   # optional local HF snapshot pinned via CHATTERBOX_MODEL_DIR
 samples/
 .venv/
 .env
