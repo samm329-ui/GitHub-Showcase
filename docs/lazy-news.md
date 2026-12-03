@@ -17,7 +17,7 @@ GitHub Repository Showcase works as: discover â†’ ground in evidence â†�
 2. **Clustering** of outlets covering the same event, with source-lineage tracking so syndicated copies count once.
 3. **A claim-level fact ledger** (the only factual authority the script writer may use) built from primary records and independently corroborated reporting.
 4. **A sarcastic, factual script** written by Groq under hard deterministic gates â€” the LLM is a writing assistant, never a fact-finder.
-5. **Local Kokoro voice** (auditioned English voices only; English-only delivery) with measured audio as the timing master and a **new word-level forced-alignment stage** for captions and callouts.
+5. **Local Chatterbox-Turbo voice** (auditioned English voices only; English-only delivery) with measured audio as the timing master and a **new word-level forced-alignment stage** for captions and callouts.
 6. **The supplied Lazy News office scene** (941Ã—1672 artwork, layers to be masked) animated by narration-driven scene events, rendered through the existing Chromium/FFmpeg pipeline.
 7. **Mandatory human approvals** before rendering, layered ON TOP of deterministic QA (never a replacement).
 
@@ -53,7 +53,7 @@ Two channels, one launcher. One story per episode. English only. Non-commercial.
 |---|---|---|
 | Launcher / menu | Changed, additively | User must select a channel; GitHub flow preserved under option 1. |
 | GitHub business logic | **Untouched** | The working pipeline is the product's credibility; touch it only additively. |
-| Kokoro TTS | Reused | Already local, already piped into the repo; keep. |
+| Chatterbox-Turbo TTS | Reused | Already local, already piped into the repo; keep. |
 | Groq client | Reused behind provider boundary | Retry/429/timeout discipline is battle-tested; swap provider without touching ledger. |
 | Captions/timeline | Reused + extended | Measured-chunk durations stay as fallback; new word alignment becomes authoritative (Â§12). |
 | Render stack | Reused | Chromium CDP frames â†’ FFmpeg encode â†’ 1080Ã—1920 yuv420p faststart; same pattern, new DOM stage. |
@@ -71,7 +71,7 @@ Two channels, one launcher. One story per episode. English only. Non-commercial.
 1. **Guardian full-text â†’ Groq: removed.** The free Guardian Developer key permits reading article text via API, but its terms restrict AI processing of content and separate commercial use. Guardian is a discovery/licence-blocked source; its prose never reaches Groq; body text enters the pipeline only with written permission covering this exact use (`GUARDIAN_LLM_ALLOWED=1`, adapter disabled by default, see Open Items Â§22). Groq receives only our ledger â€” never raw publisher prose â€” removing blending risk and quota waste.
 2. **BBC extraction: removed as drafted.** BBC requires permission for protected-content reuse and computer analysis; business use of its RSS needs permission. BBC is discovery/link-only until authorised; it never appears as a supporting source in credits unless specifically authorised. No 403/paywall bypass.
 3. **Mandatory human approval before rendering, unbypassable.** Gate A (factual package) â†’ Gate B (script + voice) â†’ Gate C (final render; mandatory before publication). No environment variable disables Gates A/B/C. Deterministic validators are the technical floor beneath each human gate â€” never a substitute, never optional.
-4. **Transcript-conditioned forced alignment mandatory.** `tools/python/align_audio.py` (see Â§12) aligns the **approved Kokoro transcript** against `narration.wav` with a real forced aligner (WhisperX's alignment stage or Montreal Forced Aligner, evaluated on-machine); Whisper word timestamps (`faster-whisper`, CTranslate2-based â€” not PyTorch) are fallback only, never the gold standard. Token coverage is necessary but not sufficient â€” word-boundary accuracy is tested on manually annotated samples before any subtitle animation ships.
+4. **Transcript-conditioned forced alignment mandatory.** `tools/python/align_audio.py` (see Â§12) aligns the **approved Chatterbox-Turbo transcript** against `narration.wav` with a real forced aligner (WhisperX's alignment stage or Montreal Forced Aligner, evaluated on-machine); Whisper word timestamps (`faster-whisper`, CTranslate2-based â€” not PyTorch) are fallback only, never the gold standard. Token coverage is necessary but not sufficient â€” word-boundary accuracy is tested on manually annotated samples before any subtitle animation ships.
 5. **Versioned, reversible migrations.** `schema_migrations` table + transaction + timestamped DB backup; no repeated `ALTER TABLE ADD COLUMN`; GitHub regression stated honestly (Â§13).
 6. **Per-source permission policies, not category grants.** Â§4.3 registers individual `SourcePolicy` entries with explicit `permissionBasis`; unknown â‡’ disabled; terms-check audits expire after 90 days; category-level permissions are banned.
 7. **Deterministic vs semantic validation split.** Numbers/dates/currency/names/quotes/legal-status/provenance/FactIDs = deterministic code. Claim-to-evidence semantic assessment, tone, and satire correctness = human editor (Gate B). Groq may flag; it can never approve its own factual claims.
@@ -254,7 +254,7 @@ Groq script (ledger only) â†’ deterministic script validator â”€â”�
         â–¼
 GATE B: human approves script (+ callouts/highlights)
         â–¼
-Kokoro narration (approved voice profile) â†’ measurable chunks
+Chatterbox-Turbo narration (approved voice profile) â†’ measurable chunks
         â–¼
 WORD-LEVEL FORCED ALIGNMENT (tools/python/align_audio.py)
         â–¼
@@ -509,11 +509,11 @@ One generation + at most one rewrite on Gate B feedback. Deterministic TypeScrip
 
 ---
 
-## 10. Kokoro voice and pacing (English only)
+## 10. Chatterbox-Turbo voice and pacing (English only)
 
 ### 10.1 Voice selection (no locking by name)
 
-Same 25-second passage, identical text, speed, gain, compression:
+Same passage, identical text, reference clip, gain, compression:
 
 1. `am_michael` (first English candidate)
 2. `bm_george` (British comparison)
@@ -526,17 +526,17 @@ Judge: naturalness, amused-not-acting delivery, intelligibility of Indian names/
 
 | Parameter | Initial |
 |---|---|
-| Base speed | 0.96â€“1.00 |
+| Pace | chosen by the reference clip + script rhythm (no speed control in Turbo) |
 | Normal narration | ~140â€“155 WPM |
 | Serious factual passage | ~130â€“145 WPM |
 | Hook | slightly brighter, still relaxed |
 | Punchline | slower + 180â€“300 ms pause before it |
 | Warmth / aggression / exaggeration | moderate / low / none |
-| Sarcasm delivery | understated (via writing + rhythm, not prosody sliders â€” Kokoro exposes voice + `speed` only) |
+| Sarcasm delivery | understated (via writing + rhythm, not prosody sliders â€” the 350M Turbo model has no speed/exaggeration/cfg_weight controls) |
 
 ### 10.3 Chunking and regeneration
 
-Kokoro performs weakly on tiny utterances and rushes long ones â€” group narration into natural beats (~100â€“200 tokens; avoid >400), keep the existing repo chunking behaviour, cache by text hash, and **regenerate only the affected chunk on a pronunciation correction** (the existing `pronunciation.ts` already separates spoken vs displayed text; Indian names, regional place names, political terminology, international names, acronyms and AI model identifiers receive per-episode pronunciation override files; captions/spelling never change).
+Chatterbox-Turbo is happiest on natural beats; tiny utterances and very long ones degrade â€” group narration into natural beats (~100â€“200 tokens; avoid >400), keep the existing repo chunking behaviour, cache by text hash, and **regenerate only the affected chunk on a pronunciation correction** (the existing `pronunciation.ts` already separates spoken vs displayed text; Indian names, regional place names, political terminology, international names, acronyms and AI model identifiers receive per-episode pronunciation override files; captions/spelling never change).
 
 ### 10.4 Voice QA checklist
 
@@ -598,14 +598,14 @@ Text never baked into PNGs; live DOM text in the grey card and on the paper. Gre
 
 ### 12.1 What the repo already does (and why it is not enough)
 
-Measured per-chunk audio durations (`voice.ts`), captions weighted by syllables + punctuation (`caption-overlay.ts`), Kokoro's `create_timed` returns zero timings (bundled model has no duration predictor), scene events keyed off chunk starts. This gives phrase-level timing â€” **not** word-level synchronization. Story beats, highlighted words and callout reveals need exact onsets.
+Measured per-chunk audio durations (`voice.ts`), captions weighted by syllables + punctuation (`caption-overlay.ts`), Chatterbox-Turbo exposes no phoneme timings, scene events keyed off chunk starts. This gives phrase-level timing â€” **not** word-level synchronization. Story beats, highlighted words and callout reveals need exact onsets.
 
 ### 12.2 New stage: `tools/python/align_audio.py` (free, local, offline; transcript-conditioned)
 
 The approved script is known *before* alignment â€” the aligner must consume it, not re-transcribe. Whisper word timestamps are **not** a gold standard; use them only as a documented fallback.
 
 ```
-Script (approved) â†’ Kokoro chunks (~100â€“200 tokens) â†’ narration.wav (measured)
+Script (approved) â†’ Chatterbox-Turbo chunks (~100â€“200 tokens) â†’ narration.wav (measured)
         â†’ TRANSCRIPT-CONDITIONED FORCED ALIGNMENT: approved text + audio
            candidate A: WhisperX alignment stage (wav2vec2 phoneme alignment)
            candidate B: Montreal Forced Aligner (acoustic models, English)
@@ -616,7 +616,7 @@ Script (approved) â†’ Kokoro chunks (~100â€“200 tokens) â†’ narra
         â†’ narration-alignment.json (word | phrase | segment maps)
 ```
 
-- Input: approved `narration.wav` + **approved script text** (the words Kokoro actually spoke, after the spoken-text pronunciation pass â€” never raw source).
+- Input: approved `narration.wav` + **approved script text** (the words Chatterbox-Turbo actually spoke, after the spoken-text pronunciation pass â€” never raw source).
 - **Dependency description (corrected):** `faster-whisper` is a CTranslate2-based Whisper runtime â€” **not PyTorch** (torch is present in the Python environment, but it is not the faster-whisper dependency chain). WhisperX wraps CTranslate2 Whisper **plus** a separate wav2vec2 forced-alignment stage; Montreal Forced Aligner (MFA) needs pre-trained acoustic + pronunciation dictionaries. Both are free/local; both run on CPU in minutes for ~60 s audio.
 - Fallback (documented, flagged): `faster-whisper` or whisper.cpp word timestamps, used only if forced alignment fails on a sample â€” never silently.
 - `pip install` line gains the chosen aligner after evaluation (see Â§12.4); choice and model versions are recorded in render manifest.
@@ -729,12 +729,12 @@ Effort is an **estimate, not a commitment** â€” re-baseline after Phase 0 p
 
 | Phase | Work | Acceptance / exit gate |
 |---|---|---|
-| **P0** | Baseline freeze; branch; GitHub smoke + `npm run check` + `npm test` green; DB backup; **source-permission registry with policy table (Â§4.3) implemented and failing closed**; alignment spike (`align_audio.py` on one Kokoro sample; accuracy vs known script) | Permissions engine enforces fail-closed in unit tests; alignment â‰¥99% on fixture; GitHub untouched-baseline documented. |
+| **P0** | Baseline freeze; branch; GitHub smoke + `npm run check` + `npm test` green; DB backup; **source-permission registry with policy table (Â§4.3) implemented and failing closed**; alignment spike (`align_audio.py` on one Chatterbox-Turbo sample; accuracy vs known script) | Permissions engine enforces fail-closed in unit tests; alignment â‰¥99% on fixture; GitHub untouched-baseline documented. |
 | **P1** | RSS/GDELT/Bluesky/manual adapters with caching/conditional requests/polling/backoff; normalisation; lineage; deterministic clustering; scoring (Â§9.4); rotation; shortlist selection (you pick) | Persisting deduplicated candidate list; same-event cluster collapses in tests; **no discovery source enters the ledger**; under-covered story beats celebrity fluff when evidence ties. |
 | **P1** | Evidence collector + ledger + deterministic validator (Â§8) + Gate A report | Every core claim traceable; jokes can't launder numbers; `same_original_source` articles count once; unsupported â‡’ block. |
 | **P1** | Approval workflow; Gate A (file + console) â†’ Gate B pre-wire (editorial) | Approving nothing = no render (enforced); `--dry-run` shows evidence report in browser. |
 | **P2** | Groq prompt with satire rules + script schema + deterministic validator (Â§9); one generation + one Gate-B-triggered rewrite; dry-run report | Unsupported claims/numbers/quotes/entities fail with reasons; jokes tagged; one-story invariant enforced. |
-| **P2** | Kokoro audition (am_michael, bm_george, am_fenrir, bm_fable); voice locked into `config/news-voice-profile.json`; pronunciation override path tested | One approved voice; affected-chunk regen works; overrides reproducible. |
+| **P2** | Chatterbox-Turbo audition (am_michael, bm_george, am_fenrir, bm_fable); voice locked into `config/news-voice-profile.json`; pronunciation override path tested | One approved voice; affected-chunk regen works; overrides reproducible. |
 | **P3** | Asset prep (`prep_lazy_news_assets.py`) + composite validation vs `4.png`; scene builder; background focus group; sticky notes; narrator enter/idle; board callout (type-on/marker); subtitles from alignment; scene events; SFX ducking | Still composite matches reference; callouts & captions sync to word-level timing; text inside bounds; safe zones respected. |
 | **P3** | Preview/edit tooling (`npm run preview:news`, live editor, one-click save to `config/news-scene.json`) | Offline fixture renders; editing a slider persists valid config; QA on fixture passes. |
 | **P4** | News QA suite; history migration runner; dual-channel `run.bat`; four end-to-end episodes (Indian politics / geopolitics / AI litigation-or-chips / under-covered); GitHub regression render; full docs/README | Both channels ship from one launcher; GitHub QA metadata equal to baseline; episodes audit-ready. |
@@ -760,7 +760,7 @@ Relative reachability only â€” not a licence review: BBC world/tech RSS 200
 - [ ] Every factual line maps to â‰¥1 approved factId; every number/date/name/quote passes the structural verifier; allegations never stated as findings; one story per episode; sarcasm aims at power; `contentClass=satire|interpretation|fact` tags present; structural determinism is demonstrable (numbers/entities/quotes/provenance); semantic claim-to-evidence assessment is human-gated (Gate B); Groq never approves its own claims; human Gate A and Gate B recorded before render; Gate C recorded before publish; on-screen credits name only supporting sources (never discovery-only outlets).
 
 ### Audio & voice
-- [ ] Existing local Kokoro reused; same-text audition done for the four voices; one `news-voice-profile.json`; base 0.96â€“1.00; hook brighter; serious passages 130â€“145 WPM; 180â€“300 ms punchline pause; captions align to final audio via word-level alignment; loudness/true-peak within target; overrides reproducible; manifest records voice/speed/hashes.
+- [ ] Existing local Chatterbox-Turbo reused; same-text audition done for the four voices; one `news-voice-profile.json`; base 0.96â€“1.00; hook brighter; serious passages 130â€“145 WPM; 180â€“300 ms punchline pause; captions align to final audio via word-level alignment; loudness/true-peak within target; overrides reproducible; manifest records voice/speed/hashes.
 
 ### Video & integration
 - [ ] GitHub pipeline behaviour preserved (no destructive changes; tests green; fixture QA equal to baseline).
@@ -775,7 +775,7 @@ Relative reachability only â€” not a licence review: BBC world/tech RSS 200
 3. Never send whole publisher articles to an LLM; the ledger is the only window.
 4. Never count syndicated copies as confirmations; check `independenceStatus`.
 5. Never let the LLM invent callouts; callouts link to fact IDs or labelled commentary.
-6. No new TTS stack; existing Kokoro only; word alignment added beside it (Â§12), not inside it.
+6. No new TTS stack; existing Chatterbox-Turbo only; word alignment added beside it (Â§12), not inside it.
 7. Preserve the supplied art; do not redesign the office scene; masks only.
 8. Database migrations only via the versioned runner; backup first; additive only.
 9. Do not bypass blocks/paywalls; on refusal from a source, use another permitted route or drop the claim.
@@ -802,7 +802,7 @@ Relative reachability only â€” not a licence review: BBC world/tech RSS 200
 - The Guardian Open Platform â€” access levels/Developer key: https://open-platform.theguardian.com/access/ Â· API: https://content.guardianapis.com/search
 - GDELT DOC 2.0 â€” https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/ Â· https://gdeltproject.org/data.html
 - Bluesky â€” API hosts: https://bsky.network/docs/api-directory/ Â· rate limits: https://bsky.network/docs/rate-limits/ Â· searchPosts: https://docs.bsky.app/docs/api/app-bsky-feed-get-feed
-- Kokoro-82M â€” model card: https://huggingface.co/hexgrad/Kokoro-82M Â· voices: https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md Â· inference: https://github.com/hexgrad/kokoro
+- Chatterbox-Turbo (350M) — model: https://huggingface.co/ResembleAI/chatterbox-turbo · code: https://github.com/resemble-ai/chatterbox
 - Groq rate limits: https://console.groq.com/docs/rate-limits
 - SEC EDGAR APIs / fair access: https://www.sec.gov/search-filings/edgar-application-programming-interfaces Â· https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data
 - Government India: PIB RSS `https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1` Â· RBI `https://www.rbi.org.in/Scripts/rss.aspx` Â· MEA `https://www.mea.gov.in/rss-feeds.htm` Â· Digital Sansad `https://sansad.in/ls/memberPortal/questions` Â· ECI `https://www.eci.gov.in/issue-details-page/press-releases` Â· MoSPI `https://mospi.gov.in/latest-releases`
