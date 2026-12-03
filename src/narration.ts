@@ -425,7 +425,7 @@ function escapeRegExp(value: string): string {
 
 /**
  * Speech-only form of a segment. Display captions must use `captionText`;
- * this value is deliberately safe to hand to Kokoro and may differ in
+ * this value is deliberately safe to hand to Chatterbox-Turbo and may differ in
  * punctuation, acronyms and number formatting.
  */
 export function segmentSpokenText(segment: NarrationSegment): string {
