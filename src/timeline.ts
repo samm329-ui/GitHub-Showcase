@@ -17,8 +17,8 @@ import { SCROLL, VIEWPORT_PADDING } from "./config.js";
  * durations are allocated by syllable/character weight plus explicit punctuation
  * pauses.
  *
- * The installed Kokoro model exposes no duration predictor, so `create_timed`
- * returns zero phoneme timings. When `usePhonemeTimings` is true the caller has
+ * Chatterbox-Turbo exposes no phoneme timings, so `create_timed` equivalents
+ * provide none. When `usePhonemeTimings` is true the caller has
  * real phoneme timings available and they take priority; otherwise this is the
  * documented fallback.
  */
