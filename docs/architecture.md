@@ -1,7 +1,7 @@
 ﻿# Architecture
 
 One engine, two channels. Both render a 1080Ã—1920 (9:16) narrated, captioned
-Reel with the same rules: Kokoro TTS locally, measured-audio timeline, real
+Reel with the same rules: Chatterbox-Turbo 350M TTS locally, measured-audio timeline, real
 mobile-width browser screenshots driven over Chrome DevTools Protocol, FFmpeg
 H.264 export, QA gates, SQLite run history.
 
@@ -9,8 +9,8 @@ H.264 export, QA gates, SQLite run history.
 
 | Channel | Entry point | Flow |
 | --- | --- | --- |
-| GitHub Repository Showcase | `npm run start -- --repo owner/name` | discover â†’ fetch â†’ fact ledger â†’ Groq script â†’ Kokoro â†’ render |
-| Lazy News Commentary | `npm run start:news -- --discover --topic ai` | discover (RSS/GDELT/Bluesky) â†’ evidence ledger â†’ Gates A/B â†’ Kokoro â†’ render |
+| GitHub Repository Showcase | `npm run start -- --repo owner/name` | discover â†’ fetch â†’ fact ledger â†’ Groq script â†’ Chatterbox-Turbo â†’ render |
+| Lazy News Commentary | `npm run start:news -- --discover --topic ai` | discover (RSS/GDELT/Bluesky) â†’ evidence ledger â†’ Gates A/B â†’ Chatterbox-Turbo â†’ render |
 
 Lazy News is **not** a genre fork: it is the same pipeline with a different
 content-intelligence stage (corroborate â†’ claim ledger â†’ script) and a different
@@ -22,7 +22,7 @@ presenter (the lazy office commentator from `assets/news/`). See
 - **Installers** (`install/`): `node` checks Node â‰¥ 22.5, `npm install`, type-check;
   `python` run-tests `python`/`python3`/`py` (the Windows Store stub is skipped
   because it isn't an interpreter), creates a repo-local `.venv`, installs
-  `requirements.txt`, and downloads the Kokoro v1.0 models into `models/kokoro/`.
+  `requirements.txt`, and prefetches the Chatterbox-Turbo checkpoint into the HF cache.
   One file per OS: `node.bat` / `node.sh` / `node.command` (macOS double-click),
   same for python.
 - **Runners** (repo root): `run.bat` (Windows), `run.sh` (Linux/macOS),
@@ -57,7 +57,7 @@ presenter (the lazy office commentator from `assets/news/`). See
 3. **Script** (`src/llm-script.ts`, default; `src/script-composer.ts` for
    `SHOWCASE_SCRIPTER=rule`) â€” Groq writes grounded JSON segments; sanitized and
    mapped onto the same `NarrationPlan` the rest of the pipeline consumes.
-4. **Speech** (`src/voice.ts` â†’ `tools/python/kokoro-tts.py`) â€” Kokoro `am_fenrir`
+4. **Speech** (`src/voice.ts` â†’ `tools/python/chatterbox-tts.py`) â€” Chatterbox-Turbo (350M) with the auditioned mascot reference clip
    locally; speech passes through `src/tts-text.ts` which expands versions,
    dates, acronyms etc. Captions use the authored `captionText` untouched.
 5. **Alignment & timeline** (`src/timeline.ts`) â€” measured per-chunk audio durations
@@ -93,7 +93,7 @@ src/            pipeline engine (TypeScript, ESM)
   channels/     channel-specific code (news/)
 tools/
   preview/      live preview: server, page, shared model, writer
-  python/       Kokoro wrapper, audio aligner, asset prep
+  python/       Chatterbox-Turbo wrapper, audio aligner, asset prep
   assets/       media processing utilities
   windows/      Chrome launcher helpers
 assets/
@@ -103,7 +103,8 @@ assets/
 install/        one-click installers per OS (node + python)
 docs/           architecture.md, configuration.md, lazy-news.md, archive/ (historical plans)
 samples/        voice auditions (gitignored)
-models/kokoro/  Kokoro model files (gitignored, download separately)
+assets/github/voice/  committed mascot voice reference clip
+assets/news/voice/    committed commentator voice reference clip
 temp/           per-run artifacts + scratch/ for experiments
 output/         final MP4s
 db/             SQLite history DBs (one per pipeline â€” see db/README.md)
