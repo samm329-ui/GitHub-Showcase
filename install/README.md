@@ -11,10 +11,11 @@ order from the repository root:
 What they do:
 
 - **node** — checks Node.js ≥ 22.5, runs `npm install`, then `npm run check`.
-- **python** — finds a working Python ≥ 3.9 (skips the Microsoft Store stub on
+- **python** — finds a working Python ≥ 3.10 (skips the Microsoft Store stub on
   Windows), creates a repo-local virtual environment (`.venv/`), installs
-  `requirements.txt`, and downloads the Kokoro v1.0 model files into
-  `models/kokoro/` (~115 MB, one time, gitignored — set `SKIP_MODELS=1` to skip).
+  `requirements.txt` (Chatterbox-Turbo 350M + PyTorch), and prefetches the
+  `ResembleAI/chatterbox-turbo` checkpoint into the Hugging Face cache
+  (~1.5 GB, one time — set `SKIP_MODELS=1` to let the first synthesis fetch it).
   The pipeline auto-detects `.venv`; you never need to activate it by hand.
 
 After both:
@@ -29,5 +30,6 @@ run.command    # same thing (macOS double-click)
 ```
 
 If anything fails, the scripts stop with the exact install command for your OS.
-Nothing is modified outside this repository and your Python environment; models
-land in `models/kokoro/` (gitignored).
+Nothing is modified outside this repository and your Python environment; the
+TTS checkpoint lands in the Hugging Face cache. Pin a local snapshot with
+`CHATTERBOX_MODEL_DIR` if you prefer it inside the repo.
