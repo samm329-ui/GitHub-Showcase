@@ -33,7 +33,7 @@ checks() {
   fi
   if [ "$ok" = "0" ]; then
     echo
-    echo "Install everything with:  install/python.sh   (creates .venv + downloads Kokoro models)"
+    echo "Install everything with:  install/python.sh   (creates .venv + prefetches Chatterbox-Turbo)"
     pause
     exit 1
   fi
