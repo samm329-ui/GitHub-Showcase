@@ -16,7 +16,7 @@
     "preview": "tsx tools/preview/github/preview.ts",
     "preview:live": "tsx tools/preview/shared/preview-server.ts",
     "preview:launch": "tsx tools/preview/shared/launch-preview.ts",
-    "voice:audition": "node tools/run-python.mjs tools/python/kokoro-audition.py",
+    "voice:audition": "node tools/run-python.mjs tools/python/chatterbox-audition.py",
     "start:news": "tsx src/channels/news/index.ts",
     "news:prepare-assets": "node tools/run-python.mjs tools/python/prep_lazy_news_assets.py",
     "news:selftest-alignment": "node tools/run-python.mjs tools/python/align_audio.py --selftest",
