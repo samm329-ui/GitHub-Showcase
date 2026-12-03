@@ -1,4 +1,9 @@
-﻿"""Local Kokoro voice audition harness.
+﻿"""LEGACY / UNUSED — kept for reference only.
+
+Use `tools/python/chatterbox-audition.py` (`npm run voice:audition`) instead.
+This script requires the removed `kokoro-onnx` package.
+
+Local Kokoro voice audition harness.
 
 Generates the same short sample script through several installed voices and
 several speeds so the default voice and speed can be chosen by listening rather
