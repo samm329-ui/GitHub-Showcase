@@ -66,17 +66,40 @@ def _resolve_device(requested: str) -> str:
     return "cpu"
 
 
+def _insufficient_memory(exc: BaseException) -> bool:
+    """Windows error 1455 (paging file too small) surfaces as a plain OSError."""
+    if isinstance(exc, MemoryError):
+        return True
+    if getattr(exc, "winerror", None) == 1455 or getattr(exc, "errno", None) == 1455:
+        return True
+    # safetensors raises a bare OSError without errno on some builds.
+    text = str(exc).lower()
+    return "paging file" in text or "out of memory" in text
+
+
 def _load_model(model_dir: str, device: str) -> "ChatterboxTurboTTS":
-    if model_dir:
-        if not os.path.isdir(model_dir):
-            raise SystemExit(
-                f"CHATTERBOX_MODEL_DIR is not a directory: {model_dir}\n"
-                "Point it at a local snapshot of ResembleAI/chatterbox-turbo "
-                "or leave it empty to use the Hugging Face cache."
-            )
-        return ChatterboxTurboTTS.from_local(model_dir, device=device)
-    # First run downloads ~1.5 GB into the HF cache; later runs are local.
-    return ChatterboxTurboTTS.from_pretrained(device=device)
+    try:
+        if model_dir:
+            if not os.path.isdir(model_dir):
+                raise SystemExit(
+                    f"CHATTERBOX_MODEL_DIR is not a directory: {model_dir}\n"
+                    "Point it at a local snapshot of ResembleAI/chatterbox-turbo "
+                    "or leave it empty to use the Hugging Face cache."
+                )
+            return ChatterboxTurboTTS.from_local(model_dir, device=device)
+        # First run downloads ~1.5 GB into the HF cache; later runs are local.
+        return ChatterboxTurboTTS.from_pretrained(device=device)
+    except (OSError, MemoryError) as exc:
+        if not _insufficient_memory(exc):
+            raise
+        raise SystemExit(
+            "Not enough free memory to load Chatterbox-Turbo "
+            "(350M, about 3 GB of weights).\n"
+            "On Windows, error 1455 means the page file is too small for the load.\n"
+            "Close memory-heavy applications and/or raise the system page file, "
+            "then retry.\n"
+            f"Original error: {exc}"
+        ) from exc
 
 
 def main() -> None:
