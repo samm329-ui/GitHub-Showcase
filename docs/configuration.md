@@ -60,11 +60,17 @@ the dataset) so tiers can be re-weighted from real view counts.
 | `GROQ_MAX_PROMPT_FACTS` | 30 | Fact-ledger payload cap (highest-confidence first) |
 | `SHOWCASE_SCRIPTER` | `llm` | `llm` = Groq writer; `rule` = legacy offline composer |
 | `SHOWCASE_SCRIPTABILITY_GATE` | `0` | `1` restores the old hard scriptability skip |
-| `KOKORO_VOICE` | `am_fenrir` | Kokoro voice id (locked audition winner, young developer delivery) |
-| `KOKORO_SPEED` | `1.0` | Kokoro speed (natural conversational pace) |
-| `KOKORO_LANG` | `en-us` | Kokoro language code |
-| `KOKORO_MODEL` | `models/kokoro/kokoro-v1.0.int8.onnx` | Kokoro model file |
-| `KOKORO_VOICES` | `models/kokoro/voices-v1.0.bin` | Kokoro voices file |
+| `CHATTERBOX_VOICE` | `assets/github/voice/mascot-reference.wav` | Reference WAV for the narrator voice (auditioned mascot voice); `"builtin"` uses the checkpoint voice |
+| `CHATTERBOX_REFERENCE` | (none) | Optional >5s WAV carrying the exact emotion/timbre to clone; takes precedence over `CHATTERBOX_VOICE` |
+| `CHATTERBOX_MODEL_DIR` | (none) | Local snapshot dir of `ResembleAI/chatterbox-turbo`; empty uses the HF cache/download |
+| `CHATTERBOX_DEVICE` | `auto` | `auto` (CUDA → MPS → CPU), `cuda`, `cpu` or `mps` |
+| `CHATTERBOX_TEMPERATURE` | `0.8` | Sampling temperature |
+| `CHATTERBOX_TOP_P` | `0.95` | Nucleus sampling |
+| `CHATTERBOX_REPETITION_PENALTY` | `1.2` | Repetition penalty |
+| `CHATTERBOX_SEED` | `0` | Fixed seed for reproducible narration |
+| `CHATTERBOX_SPEED` | `1.0` | Kept for metadata compatibility; Chatterbox-Turbo has no speed control and ignores it |
+| `CHATTERBOX_LANG` | `en-us` | Kept for compatibility; Turbo is English-only |
+| `KOKORO_VOICE` / `KOKORO_SPEED` / `KOKORO_LANG` | (none) | Legacy fallbacks for the variables above |
 | `SHOWCASE_MASCOT_WIDTH_RATIO` | `0.6306` | Presenter width as a fraction of the 1080 px canvas (681 px) |
 | `SHOWCASE_MASCOT_OFFSET_X` | `-60` | Presenter `right` CSS offset (negative extends past the canvas edge) |
 | `SHOWCASE_MASCOT_OFFSET_Y` | `462` | Presenter `bottom` offset; part of the Instagram-safe mascot/bubble/caption group (bottom-safe) |
