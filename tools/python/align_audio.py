@@ -2,7 +2,7 @@
 Transcript-conditioned word-level alignment for the Lazy News pipeline.
 
 Contract (docs/Lazy_News_Detailed_Implementation_Plan.md §12):
-  - input is the APPROVED transcript as Kokoro actually spoke it (after the
+  - input is the APPROVED transcript as the TTS engine actually spoke it (after the
     spoken-text pronunciation pass), not raw source;
   - alignment must be transcript-conditioned: we do not let a recognizer
     guess words, we only time the known words;
