@@ -18,6 +18,7 @@
  * installs anything — that is what the install/ scripts are for — but
  * the error tells you exactly that.
  */
+import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 
@@ -51,16 +52,40 @@ function candidates(): PythonSpec[] {
 
 const cache = new Map<string, PythonSpec>();
 
-function probe(spec: PythonSpec, requiredModules: string[]): boolean {
+/**
+ * Importing torch for the first time can take tens of seconds on Windows while
+ * antivirus scans the freshly installed DLLs. A 20s probe timed out on a
+ * healthy `.venv` and reported it as "modules missing", which sent the run to
+ * search PATH for an interpreter that does not exist.
+ */
+const PROBE_TIMEOUT_MS = 60_000;
+
+type ProbeResult = { ok: true } | { ok: false; reason: string };
+
+function probe(spec: PythonSpec, requiredModules: string[]): ProbeResult {
+  if (path.isAbsolute(spec.command) && !fs.existsSync(spec.command)) {
+    return { ok: false, reason: "interpreter not found" };
+  }
   const code = requiredModules.length
     ? `import ${requiredModules.join(", ")}`
     : "import sys";
   const result = spawnSync(spec.command, [...spec.baseArgs, "-c", code], {
     stdio: "ignore",
     windowsHide: true,
-    timeout: 20_000,
+    timeout: PROBE_TIMEOUT_MS,
   });
-  return result.status === 0;
+  if (result.status === 0) return { ok: true };
+  const error = result.error as NodeJS.ErrnoException | undefined;
+  if (error?.code === "ENOENT") {
+    return { ok: false, reason: "interpreter not found" };
+  }
+  if (error?.code === "ETIMEDOUT" || result.signal === "SIGTERM") {
+    return {
+      ok: false,
+      reason: `timed out after ${PROBE_TIMEOUT_MS / 1000}s probing ${requiredModules.join(", ")} (slow first import)`,
+    };
+  }
+  return { ok: false, reason: "required modules missing" };
 }
 
 /** Resolve a working Python interpreter, or throw listing every candidate
@@ -73,11 +98,12 @@ export function resolvePython(requiredModules: string[] = []): PythonSpec {
   const failures: string[] = [];
   for (const spec of candidates()) {
     try {
-      if (probe(spec, requiredModules)) {
+      const result = probe(spec, requiredModules);
+      if (result.ok) {
         cache.set(key, spec);
         return spec;
       }
-      failures.push(`${spec.command} (${spec.origin}): required modules missing`);
+      failures.push(`${spec.command} (${spec.origin}): ${result.reason}`);
     } catch (error) {
       failures.push(`${spec.command} (${spec.origin}): ${(error as Error).message}`);
     }
