@@ -19,9 +19,9 @@ maintainer, plus a copy-paste command to apply them.
 | 4 | `automation` | Core value proposition |
 | 5 | `video-generation` | Primary output |
 | 6 | `video-automation` | Unattended, repeatable pipeline |
-| 7 | `text-to-speech` | Kokoro narration stage |
+| 7 | `text-to-speech` | Chatterbox-Turbo narration stage |
 | 8 | `tts` | Common search alias |
-| 9 | `kokoro` | Specific local TTS engine |
+| 9 | `chatterbox` | Specific local TTS engine |
 | 10 | `ffmpeg` | Rendering/compositing stack |
 | 11 | `chromium` | Capture via CDP |
 | 12 | `groq` | Narration writer provider |
@@ -42,7 +42,7 @@ Requires `gh auth login` first. Run from anywhere:
 gh repo edit samm329-ui/GitHub-Showcase \
   --add-topic typescript --add-topic nodejs --add-topic github \
   --add-topic automation --add-topic video-generation --add-topic video-automation \
-  --add-topic text-to-speech --add-topic tts --add-topic kokoro \
+  --add-topic text-to-speech --add-topic tts --add-topic chatterbox \
   --add-topic ffmpeg --add-topic chromium --add-topic groq \
   --add-topic llm --add-topic content-creation --add-topic social-media \
   --add-topic instagram-reels --add-topic short-form-video \
@@ -56,13 +56,13 @@ Verify with `gh repo view samm329-ui/GitHub-Showcase --json repositoryTopics`.
 The current description undersells the project. Suggested replacement (fits
 GitHub's 350-character limit):
 
-> Turn any GitHub repository into a narrated, captioned 9:16 showcase video — local Kokoro TTS, free Groq narration, no paid subscriptions. Also runs Lazy News and 16:9 Octavia episodes.
+> Turn any GitHub repository into a narrated, captioned 9:16 showcase video — local Chatterbox-Turbo TTS, free Groq narration, no paid subscriptions. Also runs Lazy News and 16:9 Octavia episodes.
 
 Set it with:
 
 ```bash
 gh repo edit samm329-ui/GitHub-Showcase \
-  --description "Turn any GitHub repository into a narrated, captioned 9:16 showcase video — local Kokoro TTS, free Groq narration, no paid subscriptions. Also runs Lazy News and 16:9 Octavia episodes."
+  --description "Turn any GitHub repository into a narrated, captioned 9:16 showcase video — local Chatterbox-Turbo TTS, free Groq narration, no paid subscriptions. Also runs Lazy News and 16:9 Octavia episodes."
 ```
 
 A repository website can also be linked from Settings → General. Point it at
