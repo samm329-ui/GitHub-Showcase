@@ -5,7 +5,7 @@
  *   2. DATASET RECONCILIATION    — read-only usability audit
  *   3. REPOSITORY SELECTION      — deterministic pick of five + atomic reservation
  *   4. MASTER SCRIPT             — one cohesive Groq episode, validated
- *   5. NARRATION AND ALIGNMENT   — Kokoro + forced word alignment + captions
+ *   5. NARRATION AND ALIGNMENT   — Chatterbox-Turbo + forced word alignment + captions
  *   6. REPOSITORY CAPTURE        — authentic GitHub capture per repository
  *   7. VISUAL COMPOSITION        — scene manifest, camera, mascot, titles
  *   8. AUDIO PRODUCTION          — BGM ducking + SFX + loudness
@@ -294,7 +294,7 @@ async function main(): Promise<void> {
         log(`    measured narration: ${audioSeconds.toFixed(2)}s at ${sampleRate}Hz`);
       }
     } else {
-      log(`    synthesizing ${synth.length} chunks (Kokoro am_fenrir @ 1.0)...`);
+      log(`    synthesizing ${synth.length} chunks (Chatterbox-Turbo 350M)...`);
       const chunks: SynthesizedChunk[] = await synthesizeSegments(synth, path.join(audioDir, "chunks"), { onProgress: onVoiceProgress });
       await concatChunks(chunks, narrationWav, 120, synth);
       const { probeAudio } = await import("../voice.js");
