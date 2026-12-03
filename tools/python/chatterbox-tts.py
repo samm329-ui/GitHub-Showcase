@@ -51,6 +51,19 @@ except ImportError as exc:  # pragma: no cover - dependency problem, not logic
 
 MODEL_REPO = "ResembleAI/chatterbox-turbo"
 
+# Free VRAM needed to keep the ~3 GB of weights plus activations on the GPU.
+# Below this the vocoder moves to the host instead of forcing the whole model
+# onto the CPU (the transformer is the expensive half).
+VOC_OFFLOAD_BELOW_GB = 4.2
+
+
+def _free_vram_gb() -> float:
+    try:
+        free, _total = torch.cuda.mem_get_info()
+        return free / 2**30
+    except Exception:
+        return 0.0
+
 
 def _force_utf8_streams() -> None:
     """Never let a legacy console code page turn a log line into a crash."""
@@ -105,6 +118,32 @@ def _debug(message: str) -> None:
         print(f"  [tts] {message}", file=sys.stderr, flush=True)
 
 
+def _offload_vocoder(model) -> None:
+    """Keep the vocoder on the CPU and feed it host tensors.
+
+    The S3Gen vocoder derives its own device from its parameters and moves the
+    reference embeddings across, so the only change needed is to hand it a
+    CPU speech-token tensor. Its waveform output stays on the host, which is
+    where `generate` reads it anyway.
+    """
+    model.s3gen.to("cpu").eval()
+    original = model.s3gen.inference
+    original_embed = model.s3gen.embed_ref
+
+    def inference(speech_tokens, *args, **kwargs):
+        if torch.is_tensor(speech_tokens):
+            speech_tokens = speech_tokens.cpu()
+        return original(speech_tokens, *args, **kwargs)
+
+    def embed_ref(ref_wav, ref_sr, device=None, **kwargs):
+        # The turbo wrapper asks for the model device; the vocoder now lives
+        # on the host, so embed the reference there as well.
+        return original_embed(ref_wav, ref_sr, device="cpu", **kwargs)
+
+    model.s3gen.inference = inference
+    model.s3gen.embed_ref = embed_ref
+
+
 def _load_local_lean(model_dir: str, device: str) -> "ChatterboxTurboTTS":
     """Build the Turbo model from a local snapshot with a much lower peak.
 
@@ -139,10 +178,16 @@ def _load_local_lean(model_dir: str, device: str) -> "ChatterboxTurboTTS":
 
     ckpt = Path(model_dir)
     map_location = torch.device("cpu") if device in ("cpu", "mps") else None
+    on_cuda = device.startswith("cuda")
     _debug(f"loading from {ckpt} on {device}")
 
+    def shard(name: str):
+        """Read a checkpoint shard onto the device that will own it."""
+        path = ckpt / name
+        return load_file(path, device=device) if on_cuda else load_file(path)
+
     ve = VoiceEncoder()
-    ve.load_state_dict(load_file(ckpt / "ve.safetensors"), assign=True)
+    ve.load_state_dict(shard("ve.safetensors"), assign=True)
     ve.to(device).eval()
     _debug("voice encoder ready")
 
@@ -168,7 +213,7 @@ def _load_local_lean(model_dir: str, device: str) -> "ChatterboxTurboTTS":
         t3 = T3(hp)
         _debug("t3 allocated")
 
-    state = load_file(ckpt / "t3_turbo_v1.safetensors")
+    state = shard("t3_turbo_v1.safetensors")
     _debug(f"t3 weights read ({len(state)} entries)")
     if "model" in state.keys():
         state = state["model"][0]
@@ -195,13 +240,23 @@ def _load_local_lean(model_dir: str, device: str) -> "ChatterboxTurboTTS":
 
     s3gen = S3Gen(meanflow=True)
     _debug("s3gen allocated")
-    weights = load_file(ckpt / "s3gen_meanflow.safetensors")
+    # The transformer runs once per speech token and belongs on the GPU. The
+    # vocoder runs once per clip, so on a card too small for both it stays on
+    # the host and frees about 1 GB of VRAM at no meaningful cost.
+    vocoder_device = device
+    if on_cuda and _free_vram_gb() < VOC_OFFLOAD_BELOW_GB:
+        vocoder_device = "cpu"
+    weights = (
+        load_file(ckpt / "s3gen_meanflow.safetensors")
+        if vocoder_device == "cpu"
+        else shard("s3gen_meanflow.safetensors")
+    )
     _debug("s3gen weights read")
     s3gen.load_state_dict(weights, strict=True, assign=True)
     _debug("s3gen weights applied")
     del weights
     gc.collect()
-    s3gen.to(device).eval()
+    s3gen.to(vocoder_device).eval()
 
     tokenizer = AutoTokenizer.from_pretrained(ckpt)
     if tokenizer.pad_token is None:
@@ -215,24 +270,43 @@ def _load_local_lean(model_dir: str, device: str) -> "ChatterboxTurboTTS":
         conds = Conditionals.load(builtin_voice, map_location=map_location).to(device)
     _debug("model ready")
 
-    return ChatterboxTTS(t3, s3gen, ve, tokenizer, device, conds=conds)
+    model = ChatterboxTTS(t3, s3gen, ve, tokenizer, device, conds=conds)
+    if vocoder_device == "cpu":
+        _offload_vocoder(model)
+        _debug("vocoder kept on the CPU")
+    return model
 
 
 def _load_model(model_dir: str, device: str) -> "ChatterboxTurboTTS":
+    resolved = model_dir or _cached_snapshot()
     try:
-        if not model_dir:
-            model_dir = _cached_snapshot()
-        if model_dir:
-            if not os.path.isdir(model_dir):
+        if resolved:
+            if not os.path.isdir(resolved):
                 raise SystemExit(
-                    f"CHATTERBOX_MODEL_DIR is not a directory: {model_dir}\n"
+                    f"CHATTERBOX_MODEL_DIR is not a directory: {resolved}\n"
                     "Point it at a local snapshot of ResembleAI/chatterbox-turbo "
                     "or leave it empty to use the Hugging Face cache."
                 )
-            return _load_local_lean(model_dir, device)
+            return _load_local_lean(resolved, device)
         # First run downloads ~1.5 GB into the HF cache; later runs are local.
         return ChatterboxTurboTTS.from_pretrained(device=device)
-    except (OSError, MemoryError) as exc:
+    except (OSError, MemoryError, RuntimeError) as exc:
+        if device != "cpu" and _insufficient_memory(exc):
+            # The card could not hold the model. It still fits in system RAM,
+            # so finish the run there instead of failing the pipeline.
+            print(
+                "note: the GPU did not have room for the voice model; "
+                "continuing on the CPU.",
+                file=sys.stderr,
+            )
+            gc.collect()
+            try:
+                torch.cuda.empty_cache()
+            except Exception:
+                pass
+            if resolved:
+                return _load_local_lean(resolved, "cpu")
+            return ChatterboxTurboTTS.from_pretrained(device="cpu")
         if not _insufficient_memory(exc):
             raise
         raise SystemExit(

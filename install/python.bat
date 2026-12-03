@@ -57,6 +57,23 @@ echo Installing Python dependencies (chatterbox-tts, soundfile, faster-whisper, 
 echo This downloads PyTorch and friends (a few hundred MB the first time).
 %VENV_PY% -m pip install -r requirements.txt || goto :fail
 
+rem ---- 3b. CUDA build when an NVIDIA GPU is present --------------------------
+rem Plain PyPI PyTorch is CPU-only, so a machine with a GPU would still
+rem synthesise on the CPU. Swap in the CUDA build of the same version; the
+rem wrapper picks it up through CHATTERBOX_DEVICE=auto with no configuration.
+where nvidia-smi >nul 2>nul
+if errorlevel 1 goto :no-gpu
+%VENV_PY% -c "import torch, sys; sys.exit(0 if torch.cuda.is_available() else 1)" >nul 2>nul
+if not errorlevel 1 (
+  echo NVIDIA GPU detected - PyTorch already uses CUDA.
+  goto :no-gpu
+)
+for /f "delims=" %%v in ('%VENV_PY% -c "import torch; print(torch.__version__.split(chr(43))[0])"') do set "TORCHVER=%%v"
+echo NVIDIA GPU detected - installing the CUDA build of PyTorch !TORCHVER! (about 2.5 GB)…
+%VENV_PY% -m pip install --index-url https://download.pytorch.org/whl/cu124 --no-deps --force-reinstall torch==!TORCHVER! torchaudio==!TORCHVER!
+if errorlevel 1 echo   CUDA build unavailable - keeping the CPU build.
+:no-gpu
+
 rem ---- 4. Chatterbox-Turbo checkpoint (~1.5 GB, one time) --------------------
 if "%SKIP_MODELS%"=="1" goto :skip-models
 echo Prefetching Chatterbox-Turbo (ResembleAI/chatterbox-turbo^)…
