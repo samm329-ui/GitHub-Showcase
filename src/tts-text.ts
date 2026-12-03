@@ -4,7 +4,7 @@ import { toSpoken } from "./pronunciation.js";
  * Speech-only text preparation.
  *
  * The script compiler authors short, factual sentences. This module is the last
- * boundary before Kokoro: it removes anything that only makes sense on screen
+ * boundary before Chatterbox-Turbo: it removes anything that only makes sense on screen
  * (Markdown, code fences, URLs, raw command syntax) and turns numbers,
  * versions and symbols into words. It never touches `captionText`; captions
  * keep their original spelling and punctuation.
@@ -163,7 +163,7 @@ export function deduplicateSpokenWords(text: string): string {
 }
 
 /**
- * Clean and normalise authored narration for Kokoro. Caption text must be
+ * Clean and normalise authored narration for Chatterbox-Turbo. Caption text must be
  * produced separately and never passed through this function.
  */
 export function prepareTtsText(input: string): string {
@@ -255,7 +255,7 @@ export function prepareTtsText(input: string): string {
   // Times such as 12:30 should not keep a colon that a regex might read as
   // punctuation or that a voice may pronounce oddly.
   text = text.replace(/\b(\d{1,2}):(\d{2})\b/g, "$1 $2");
-  // Colons are not spoken as a separate word; remove them so Kokoro does not
+  // Colons are not spoken as a separate word; remove them so the TTS voice does not
   // pronounce "colon".
   text = text.replace(/:/g, " ");
 
