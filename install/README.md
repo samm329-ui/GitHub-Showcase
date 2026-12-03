@@ -16,7 +16,10 @@ What they do:
   `requirements.txt` (Chatterbox-Turbo 350M + PyTorch), and prefetches the
   `ResembleAI/chatterbox-turbo` checkpoint into the Hugging Face cache
   (~1.5 GB, one time — set `SKIP_MODELS=1` to let the first synthesis fetch it).
-  The pipeline auto-detects `.venv`; you never need to activate it by hand.
+  On Windows with an NVIDIA GPU it also swaps in the CUDA build of PyTorch
+  (~2.5 GB), because the PyPI Windows wheel is CPU-only; Linux wheels already
+  include CUDA and macOS wheels provide MPS on Apple silicon. The pipeline
+  auto-detects `.venv`; you never need to activate it by hand.
 
 After both:
 

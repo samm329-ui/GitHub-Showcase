@@ -466,6 +466,15 @@ def main() -> None:
         torch.cuda.manual_seed_all(args.seed)
 
     model = _load_model(args.model_dir, device)
+    active = next(model.t3.parameters()).device
+    if active.type == "cuda":
+        print(
+            f"  voice device: cuda ({torch.cuda.get_device_name(active)})",
+            file=sys.stderr,
+            flush=True,
+        )
+    else:
+        print(f"  voice device: {active.type}", file=sys.stderr, flush=True)
     builtin_voice = getattr(model, "conds", None) is not None
     if not reference and not builtin_voice:
         raise SystemExit(

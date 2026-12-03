@@ -63,7 +63,7 @@ the dataset) so tiers can be re-weighted from real view counts.
 | `CHATTERBOX_VOICE` | `assets/github/voice/mascot-reference.wav` | Reference WAV for the narrator voice (auditioned mascot voice); `"builtin"` uses the checkpoint voice |
 | `CHATTERBOX_REFERENCE` | (none) | Optional >5s WAV carrying the exact emotion/timbre to clone; takes precedence over `CHATTERBOX_VOICE` |
 | `CHATTERBOX_MODEL_DIR` | (none) | Local snapshot dir of `ResembleAI/chatterbox-turbo`; empty uses the HF cache/download |
-| `CHATTERBOX_DEVICE` | `auto` | `auto` (CUDA → MPS → CPU), `cuda`, `cpu` or `mps` |
+| `CHATTERBOX_DEVICE` | `auto` | `auto` (CUDA → MPS → CPU), `cuda`, `cpu` or `mps`. The Windows installer adds the CUDA PyTorch build automatically when an NVIDIA GPU is present; on a small card the transformer runs on the GPU and the vocoder on the CPU |
 | `CHATTERBOX_TEMPERATURE` | `0.8` | Sampling temperature |
 | `CHATTERBOX_TOP_P` | `0.95` | Nucleus sampling |
 | `CHATTERBOX_REPETITION_PENALTY` | `1.2` | Repetition penalty |
