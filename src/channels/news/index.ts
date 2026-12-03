@@ -5,6 +5,7 @@ import path from "node:path";
 import { randomUUID, createHash } from "node:crypto";
 import {
   OUTPUT_DIR,
+  ROOT,
   TEMP_DIR,
   TTS_PAUSE_BETWEEN_SEGMENTS_MS,
 } from "../../config.js";
@@ -515,8 +516,11 @@ async function main(): Promise<void> {
 
   /* ---------------- Stage 4: TTS + alignment ---------------- */
   const skipAudio = hasFlag("--skip-audio");
-  const newsVoice = process.env.NEWS_VOICE ?? "am_michael";
-  const newsSpeed = Number(process.env.NEWS_VOICE_SPEED ?? "0.98");
+  // Chatterbox-Turbo voices come from a reference clip; the auditioned
+  // `am_michael` sample is committed so the lazy commentator keeps its voice.
+  const newsReference = path.join(ROOT, "assets", "news", "voice", "commentator-reference.wav");
+  const newsVoice = process.env.NEWS_VOICE ?? (fsSync.existsSync(newsReference) ? newsReference : "builtin");
+  const newsSpeed = Number(process.env.NEWS_VOICE_SPEED ?? "1.0");
   const newsLang = process.env.NEWS_LANG ?? "en-us";
   const narrationPath = path.join(runDir, "narration.wav");
   const alignmentPath = path.join(runDir, "narration-alignment.json");
