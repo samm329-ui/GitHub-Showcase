@@ -12,6 +12,8 @@ github/
 │   ├── character-close.png  # medium close-up used at the CTA beat
 │   ├── character-source.png # original flat-white artwork the cut-outs are made from
 │   └── mascot-custom.png    # whatever the live preview uploaded (overwritten per pick)
+├── voice/
+│   └── mascot-reference.wav  # auditioned `am_fenrir` clip: Chatterbox-Turbo voice for the mascot
 ├── callout/
 │   ├── callout-bubble.png   # default speech-bubble shell (1082×789)
 │   └── comic-speech-bubble.png  # alternate sticker shell (1672×941, fallback)
@@ -29,8 +31,10 @@ news/
 ├── original/   # archival 941×1672 scene artwork — never modified
 ├── layers/     # RGBA cut layers the renderer draws (split by
 │               # `tools/python/prep_lazy_news_assets.py`)
-└── reference/  # 4.png master reference (used by the prep tool's --validate)
+├── reference/  # 4.png master reference (used by the prep tool's --validate)
                 # and composite.png (the assembled scene for eyeballing)
+└── voice/
+    └── commentator-reference.wav  # auditioned `am_michael` clip: commentator voice
 ```
 
 ## Rules
