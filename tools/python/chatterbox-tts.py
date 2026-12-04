@@ -31,8 +31,10 @@ durations, exactly as before.
 import argparse
 import gc
 import json
+import mmap
 import os
 import sys
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -118,6 +120,74 @@ def _debug(message: str) -> None:
         print(f"  [tts] {message}", file=sys.stderr, flush=True)
 
 
+# safetensors dtype tags -> NumPy dtypes. The Turbo checkpoint only ships F32
+# and I64, but the small integer/float variants cost nothing to accept.
+_SHARD_DTYPES = {
+    "F64": "f8",
+    "F32": "f4",
+    "F16": "f2",
+    "I64": "i8",
+    "I32": "i4",
+    "I16": "i2",
+    "I8": "i1",
+    "U8": "u1",
+    "BOOL": np.bool_,
+}
+
+
+def _map_shard(path: Path):
+    """Expose a safetensors shard as tensors without copying the file.
+
+    `safetensors.load_file` reads the whole shard into private memory. The T3
+    shard is 1.9 GB, so that read needs 1.9 GB of commit and Windows refuses
+    it with error 1455 once other applications hold the page file - even
+    though the file itself fits easily in RAM. A read-only `mmap` costs no
+    commit; the OS pages the file in as the model touches it.
+
+    Returns `(state_dict, mapping)`. Keep `mapping` alive for as long as the
+    tensors are in use: they are views into it. Falls back to `load_file` if
+    the shard uses a dtype NumPy cannot represent.
+    """
+    handle = os.open(path, os.O_RDONLY)
+    try:
+        mapping = mmap.mmap(handle, 0, access=mmap.ACCESS_READ)
+    finally:
+        os.close(handle)
+
+    header_len = int.from_bytes(mapping[:8], "little")
+    header = json.loads(mapping[8 : 8 + header_len].decode("utf-8"))
+    if any(
+        info.get("dtype") not in _SHARD_DTYPES
+        for name, info in header.items()
+        if name != "__metadata__"
+    ):
+        mapping.close()
+        return load_file(path), None
+
+    data_start = 8 + header_len
+    state = {}
+    for name, info in header.items():
+        if name == "__metadata__":
+            continue
+        dtype = np.dtype(_SHARD_DTYPES[info["dtype"]])
+        begin, end = info["data_offsets"]
+        array = np.frombuffer(
+            mapping,
+            dtype=dtype,
+            count=(end - begin) // dtype.itemsize,
+            offset=data_start + begin,
+        )
+        with warnings.catch_warnings():
+            # A read-only view is exactly what we want: inference never writes
+            # to the checkpoint, and a copy would defeat the whole point.
+            warnings.filterwarnings(
+                "ignore", message="The given NumPy array is not writable"
+            )
+            tensor = torch.from_numpy(array)
+        state[name] = tensor.reshape(info["shape"])
+    return state, mapping
+
+
 def _offload_vocoder(model) -> None:
     """Keep the vocoder on the CPU and feed it host tensors.
 
@@ -144,17 +214,57 @@ def _offload_vocoder(model) -> None:
     model.s3gen.embed_ref = embed_ref
 
 
+def _materialize_derived(module) -> None:
+    """Give construction-time tensors real storage after a meta build.
+
+    A meta device module has shapes but no storage. Checkpoint assignment
+    fills the learned weights, but launch code also computes small tensors
+    directly in `__init__` -- the vocoder fade window, the tokenizer's rotary
+    table and the transformer's sinusoidal positions. No checkpoint carries
+    them, so they are recomputed here exactly as upstream builds them.
+    """
+    try:
+        from s3tokenizer.model_v2 import precompute_freqs_cis
+    except Exception:  # pragma: no cover - older s3tokenizer layout
+        precompute_freqs_cis = None
+
+    for sub in module.modules():
+        pe = getattr(sub, "pe", None)
+        if isinstance(pe, torch.Tensor) and pe.is_meta:
+            if hasattr(sub, "max_len"):
+                # PositionalEncoding and friends derive `pe` from these three
+                # constructor arguments; rebuilding one costs ~20 MB.
+                fresh = type(sub)(sub.d_model, sub.dropout.p, sub.max_len)
+                sub.pe = fresh.pe
+            else:
+                # EspnetRelPositionalEncoding stores no length: `pe` is
+                # (2 * max_len - 1) wide and rebuilt through extend_pe.
+                sub.pe = None
+                sub.extend_pe(torch.zeros(1, (pe.size(1) + 1) // 2))
+        freqs = getattr(sub, "freqs_cis", None)
+        if isinstance(freqs, torch.Tensor) and freqs.is_meta:
+            if precompute_freqs_cis is None:
+                raise RuntimeError("cannot rebuild the speech tokenizer rotary table")
+            sub.freqs_cis = precompute_freqs_cis(64, 1024 * 2)
+        fade = getattr(sub, "trim_fade", None)
+        if isinstance(fade, torch.Tensor) and fade.is_meta:
+            half = fade.shape[0] // 2
+            rebuilt = torch.zeros(fade.shape[0], dtype=fade.dtype)
+            rebuilt[half:] = (torch.cos(torch.linspace(torch.pi, 0, half)) + 1) / 2
+            sub.trim_fade = rebuilt
+
+
 def _load_local_lean(model_dir: str, device: str) -> "ChatterboxTurboTTS":
     """Build the Turbo model from a local snapshot with a much lower peak.
 
-    Two things differ from upstream `from_local`. First, every state dict is
-    applied with `assign=True`, so the module parameters *are* the
-    memory-mapped checkpoint tensors instead of a second private copy of every
-    weight. Second, T3 is created on the meta device and each shard is dropped
-    as soon as it is applied, so no random initialisation of the 1.4 GB
-    transformer is ever allocated. The model and its output are identical;
-    only the loading sequence differs, and it lets the 350M checkpoint load on
-    an 8 GB machine that the stock loader pushes into the page file.
+    Two things differ from upstream `from_local`. First, each shard is exposed
+    through a read-only file mapping and applied with `assign=True`, so the
+    module parameters are views into the checkpoint rather than a second
+    private copy of every weight. Second, T3 is created on the meta device, so
+    no random initialisation of the 1.4 GB transformer is ever allocated. The
+    model and its output are identical; only the loading sequence differs, and
+    it lets the 350M checkpoint load without 1.9 GB of extra commit - which
+    Windows otherwise refuses with error 1455 on a busy machine.
 
     Returns through the public loader if this chatterbox build exposes an
     unexpected API, so a future version still works.
@@ -181,10 +291,14 @@ def _load_local_lean(model_dir: str, device: str) -> "ChatterboxTurboTTS":
     on_cuda = device.startswith("cuda")
     _debug(f"loading from {ckpt} on {device}")
 
+    mappings = []
+
     def shard(name: str):
-        """Read a checkpoint shard onto the device that will own it."""
-        path = ckpt / name
-        return load_file(path, device=device) if on_cuda else load_file(path)
+        """Map a checkpoint shard; `assign=True` below adopts the views."""
+        state, mapping = _map_shard(ckpt / name)
+        if mapping is not None:
+            mappings.append(mapping)
+        return state
 
     ve = VoiceEncoder()
     ve.load_state_dict(shard("ve.safetensors"), assign=True)
@@ -237,15 +351,42 @@ def _load_local_lean(model_dir: str, device: str) -> "ChatterboxTurboTTS":
     gc.collect()
     del t3.tfmr.wte
     t3.to(device).eval()
+    if on_cuda:
+        # Every T3 parameter now lives on the card, so no CPU tensor points at
+        # the checkpoint any more. Release the mapping before the next shard is
+        # read: safetensors' own loader faults on this build while another
+        # read-only mapping is alive in the same process.
+        remaining = []
+        for mapping in mappings:
+            try:
+                mapping.close()
+            except BufferError:  # a view outlived the parameters
+                remaining.append(mapping)
+        mappings[:] = remaining
+        _debug(f"t3 mapping released ({len(remaining)} still open)")
 
-    s3gen = S3Gen(meanflow=True)
-    _debug("s3gen allocated")
+    # The vocoder is 1 GB and, like T3, is built normally only to have every
+    # weight replaced by the checkpoint. On this machine that transient
+    # allocation is what pushes the process over the commit limit, and the
+    # safetensors read that follows then faults natively. Building it on the
+    # meta device keeps the peak flat: shapes only, no storage.
+    try:
+        with torch.device("meta"):
+            s3gen = S3Gen(meanflow=True)
+        _debug("s3gen allocated (meta)")
+    except Exception:
+        s3gen = S3Gen(meanflow=True)
+        _debug("s3gen allocated")
     # The transformer runs once per speech token and belongs on the GPU. The
     # vocoder runs once per clip, so on a card too small for both it stays on
     # the host and frees about 1 GB of VRAM at no meaningful cost.
     vocoder_device = device
     if on_cuda and _free_vram_gb() < VOC_OFFLOAD_BELOW_GB:
         vocoder_device = "cpu"
+    # The CPU vocoder reads its weights in a different pattern than the
+    # transformer; on the host it is loaded into normal memory (T3's mapping
+    # already removed the 1.9 GB that used to make this read fail), while on
+    # the GPU the mapped shard is copied once by `to()`.
     weights = (
         load_file(ckpt / "s3gen_meanflow.safetensors")
         if vocoder_device == "cpu"
@@ -254,6 +395,18 @@ def _load_local_lean(model_dir: str, device: str) -> "ChatterboxTurboTTS":
     _debug("s3gen weights read")
     s3gen.load_state_dict(weights, strict=True, assign=True)
     _debug("s3gen weights applied")
+
+    # Shapes came from the meta device; only checkpoint entries gained
+    # storage. A meta parameter means the checkpoint does not match this build,
+    # so fail loudly instead of generating noise from empty memory.
+    meta_params = [name for name, value in s3gen.named_parameters() if value.is_meta]
+    if meta_params:
+        raise RuntimeError(
+            "vocoder checkpoint is missing parameters: " + ", ".join(meta_params[:5])
+        )
+    _materialize_derived(s3gen)
+    _debug("s3gen derived tensors materialized")
+
     del weights
     gc.collect()
     s3gen.to(vocoder_device).eval()
@@ -271,6 +424,9 @@ def _load_local_lean(model_dir: str, device: str) -> "ChatterboxTurboTTS":
     _debug("model ready")
 
     model = ChatterboxTTS(t3, s3gen, ve, tokenizer, device, conds=conds)
+    # The parameters are read-only views into those mappings, so the mappings
+    # must outlive the model. Hang them off the transformer it already holds.
+    t3._checkpoint_mappings = mappings
     if vocoder_device == "cpu":
         _offload_vocoder(model)
         _debug("vocoder kept on the CPU")

@@ -3,8 +3,10 @@ import { test, describe } from "node:test";
 import {
   buildCalloutCues,
   calloutCueAt,
+  calloutFitsBubble,
   calloutStateAt,
   calloutTextFor,
+  fitCalloutCopy,
   placeCallout,
 } from "../src/callout-overlay.js";
 import {
@@ -103,6 +105,37 @@ describe("callout copy", () => {
     const words = text.trim().split(/\s+/).length;
     assert.ok(words >= CALLOUT.minWords && words <= CALLOUT.maxWords, text);
     assert.ok(!/\s{2,}/.test(text), "copy is normalised");
+  });
+});
+
+describe("authored callout copy", () => {
+  test("copy that already fits is kept verbatim", () => {
+    const text = "pip install steps and Docker";
+    assert.equal(fitCalloutCopy(text), text);
+  });
+
+  test("overlong copy is trimmed until it fits the bubble", () => {
+    const fitted = fitCalloutCopy("haystack orchestrates LLM pipelines");
+    assert.ok(fitted);
+    assert.ok(calloutFitsBubble(fitted), `"${fitted}" should fit two lines`);
+    assert.ok(fitted.split(/\s+/).length >= CALLOUT.minWords);
+  });
+
+  test("a cue built from overlong copy always fits", () => {
+    const cues = buildCalloutCues(
+      [
+        segment({
+          purpose: "explain",
+          narrativeRole: "demo",
+          calloutText: "retrievers, routers, memory modules",
+          factIds: ["m:01"],
+        }),
+      ],
+      [chunk({ startMs: 1000, endMs: 4000 })],
+      20_000
+    );
+    assert.equal(cues.length, 1);
+    assert.ok(calloutFitsBubble(cues[0].text), `"${cues[0].text}" should fit`);
   });
 });
 

@@ -180,6 +180,25 @@ export function calloutFitsBubble(text: string, bubbleWidthPx: number = CALLOUT.
 }
 
 /**
+ * Shape authored copy to the bubble: keep it verbatim when it already fits,
+ * otherwise trim trailing words until it does. Returns null when no
+ * `minWords`-long prefix fits.
+ *
+ * LLM-authored callout text bypasses `calloutTextFor`, so this is the guard
+ * that keeps three-line copy away from the renderer (and the QA gate).
+ */
+export function fitCalloutCopy(
+  text: string,
+  options: { minWords?: number; bubbleWidthPx?: number } = {}
+): string | null {
+  const direct = text.trim().replace(/\s+/g, " ");
+  if (!direct) return null;
+  const bubbleWidthPx = options.bubbleWidthPx ?? CALLOUT.bubbleWidthPx;
+  if (calloutFitsBubble(direct, bubbleWidthPx)) return direct;
+  return trimToBubble(direct, options.minWords ?? CALLOUT.minWords, bubbleWidthPx);
+}
+
+/**
  * Give the copy a bubble-sized shape. Only clearly secondary qualifiers are
  * dropped, and only at a word boundary; the claim the words make is kept.
  */
@@ -436,13 +455,19 @@ export function scoreCalloutCandidate(
   chunk: AudioChunk,
   priorTokens: Set<string>[] = []
 ): ScoredCalloutCandidate | null {
-  const text = segment.calloutText?.trim();
-  if (!text || segment.factIds.length === 0) return null;
+  const requested = segment.calloutText?.trim();
+  if (!requested || segment.factIds.length === 0) return null;
 
-  // Verbatim copy check: reject exact duplicate of spoken subtitle.
-  if (normaliseForComparison(text) === normaliseForComparison(segment.captionText)) {
+  // Verbatim copy check runs on the authored text: trimming a duplicate of the
+  // subtitle would otherwise sneak it past the "no second subtitle" rule.
+  if (normaliseForComparison(requested) === normaliseForComparison(segment.captionText)) {
     return null;
   }
+
+  // Authored copy is shaped to the bubble before a cue exists, so overlong
+  // text is trimmed instead of failing the render (or the QA gate) later.
+  const text = fitCalloutCopy(requested);
+  if (!text) return null;
 
   const role = resolveCalloutRole(segment);
   const baseImportance = segment.calloutImportance ?? BASE_ROLE_IMPORTANCE[role] ?? 0.75;

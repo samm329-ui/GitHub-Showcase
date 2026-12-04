@@ -53,10 +53,14 @@ function candidates(): PythonSpec[] {
 const cache = new Map<string, PythonSpec>();
 
 /**
- * Importing torch for the first time can take tens of seconds on Windows while
- * antivirus scans the freshly installed DLLs. A 20s probe timed out on a
- * healthy `.venv` and reported it as "modules missing", which sent the run to
- * search PATH for an interpreter that does not exist.
+ * Check that the interpreter can *see* the modules without importing them.
+ *
+ * Importing torch means loading ~2 GB of CUDA DLLs, and the first import after
+ * an install (or a driver update) can be scanned by antivirus for minutes. A
+ * real import probe therefore rejected a healthy `.venv` on a slow first run.
+ * `find_spec` answers the same question - is the package installed for this
+ * interpreter - in milliseconds; the synthesis process does the real import
+ * and reports any broken install with the actual error.
  */
 const PROBE_TIMEOUT_MS = 60_000;
 
@@ -67,10 +71,15 @@ function probe(spec: PythonSpec, requiredModules: string[]): ProbeResult {
     return { ok: false, reason: "interpreter not found" };
   }
   const code = requiredModules.length
-    ? `import ${requiredModules.join(", ")}`
+    ? [
+        "import importlib.util, sys",
+        `missing = [m for m in ${JSON.stringify(requiredModules)} if importlib.util.find_spec(m) is None]`,
+        "sys.stderr.write(', '.join(missing))",
+        "sys.exit(1 if missing else 0)",
+      ].join("\n")
     : "import sys";
   const result = spawnSync(spec.command, [...spec.baseArgs, "-c", code], {
-    stdio: "ignore",
+    stdio: ["ignore", "ignore", "pipe"],
     windowsHide: true,
     timeout: PROBE_TIMEOUT_MS,
   });
@@ -82,10 +91,14 @@ function probe(spec: PythonSpec, requiredModules: string[]): ProbeResult {
   if (error?.code === "ETIMEDOUT" || result.signal === "SIGTERM") {
     return {
       ok: false,
-      reason: `timed out after ${PROBE_TIMEOUT_MS / 1000}s probing ${requiredModules.join(", ")} (slow first import)`,
+      reason: `timed out after ${PROBE_TIMEOUT_MS / 1000}s probing ${requiredModules.join(", ")}`,
     };
   }
-  return { ok: false, reason: "required modules missing" };
+  const missing = result.stderr?.toString().trim();
+  return {
+    ok: false,
+    reason: missing ? `missing ${missing}` : "required modules missing",
+  };
 }
 
 /** Resolve a working Python interpreter, or throw listing every candidate
