@@ -361,21 +361,48 @@ export async function renderCardVideo(options: RenderCardOptions): Promise<Captu
         const tEval = SHOWCASE_CAPTURE_PROF ? Date.now() : 0;
         await evaluate(worker, evalExpr(p));
         const tShot = SHOWCASE_CAPTURE_PROF ? Date.now() : 0;
-        let shotTimer: ReturnType<typeof setTimeout> | undefined;
-        const shot = await Promise.race([
-          worker.Page.captureScreenshot({
-            format: "jpeg",
-            quality: 85,
-            fromSurface: true,
-            captureBeyondViewport: false,
-            optimizeForSpeed: true,
-          }),
-          new Promise<never>((_, reject) => {
-            shotTimer = setTimeout(() => reject(new Error("CDP Page.captureScreenshot timed out after 30s — the browser likely crashed or is out of memory.")), 30_000);
-          }),
-        ]);
-        if (shotTimer) clearTimeout(shotTimer);
-        const buffer = Buffer.from(shot.data, "base64");
+        // A single stalled screenshot used to abort the whole render. Chrome
+        // can pause for a GC or a swap without being dead, and the frame is
+        // deterministic, so retrying the same capture is always safe.
+        let lastShotError: unknown = null;
+        let buffer: Buffer | null = null;
+        for (let attempt = 1; attempt <= 3 && !aborted; attempt += 1) {
+          let shotTimer: ReturnType<typeof setTimeout> | undefined;
+          try {
+            const shot = await Promise.race([
+              worker.Page.captureScreenshot({
+                format: "jpeg",
+                quality: 85,
+                fromSurface: true,
+                captureBeyondViewport: false,
+                optimizeForSpeed: true,
+              }),
+              new Promise<never>((_, reject) => {
+                shotTimer = setTimeout(
+                  () =>
+                    reject(
+                      new Error(
+                        `CDP Page.captureScreenshot timed out after 20s (attempt ${attempt}) — the browser likely crashed or is out of memory.`
+                      )
+                    ),
+                  20_000
+                );
+              }),
+            ]);
+            buffer = Buffer.from(shot.data, "base64");
+            break;
+          } catch (error) {
+            lastShotError = error;
+            await sleep(400 * attempt);
+          } finally {
+            if (shotTimer) clearTimeout(shotTimer);
+          }
+        }
+        if (!buffer) {
+          throw lastShotError instanceof Error
+            ? lastShotError
+            : new Error("Frame capture was aborted");
+        }
         if (SHOWCASE_CAPTURE_PROF) {
           profEvalMs += tShot - tEval;
           profShotMs += Date.now() - tShot;

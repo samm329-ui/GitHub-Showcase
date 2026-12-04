@@ -634,6 +634,15 @@ export const MOBILE_PAGE = {
   minStoryViewports: 2.4,
   settleMs: 800,
   navigationTimeoutMs: 20_000,
+  /**
+   * Whole-stage budget for the live GitHub capture. A CDP call is already
+   * bounded, but a slow page can still chain several waits; this caps the
+   * total so a stuck live page falls back to the local layout instead of
+   * parking the pipeline.
+   */
+  liveCaptureTimeoutMs: 90_000,
+  /** Budget for the local fallback capture (no network involved). */
+  fallbackCaptureTimeoutMs: 45_000,
   jpegQuality: 94,
   /** Hard cap for very long READMEs; keeps canvas stitching tractable. */
   maxCaptureCssHeight: 6_000,

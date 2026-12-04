@@ -17,6 +17,7 @@ import {
   setViewport,
   sleep,
   waitFor,
+  withTimeout,
   type CdpClient,
 } from "./cdp.js";
 import { sanitizeReadmeHtml } from "./card.js";
@@ -774,13 +775,19 @@ export async function captureMobileRepositoryPage(
   try {
     const { client, targetId } = await openTarget();
     try {
-      return await capturePage(client, {
-        url,
-        outputDir,
-        imageName: "mobile-page-full.jpg",
-        source: "live",
-        warnings,
-      });
+      return await withTimeout(
+        capturePage(client, {
+          url,
+          outputDir,
+          imageName: "mobile-page-full.jpg",
+          source: "live",
+          warnings,
+        }),
+        MOBILE_PAGE.liveCaptureTimeoutMs,
+        `Live mobile capture did not finish within ${Math.round(
+          MOBILE_PAGE.liveCaptureTimeoutMs / 1000
+        )}s`
+      );
     } finally {
       await client.close().catch(() => undefined);
       await closeTarget(targetId);
@@ -792,13 +799,19 @@ export async function captureMobileRepositoryPage(
 
     const { client, targetId } = await openTarget();
     try {
-      return await capturePage(client, {
-        html: buildFallbackMobileHtml(repo),
-        outputDir,
-        imageName: "mobile-page-fallback.jpg",
-        source: "fallback",
-        warnings,
-      });
+      return await withTimeout(
+        capturePage(client, {
+          html: buildFallbackMobileHtml(repo),
+          outputDir,
+          imageName: "mobile-page-fallback.jpg",
+          source: "fallback",
+          warnings,
+        }),
+        MOBILE_PAGE.fallbackCaptureTimeoutMs,
+        `Local mobile fallback did not finish within ${Math.round(
+          MOBILE_PAGE.fallbackCaptureTimeoutMs / 1000
+        )}s`
+      );
     } finally {
       await client.close().catch(() => undefined);
       await closeTarget(targetId);

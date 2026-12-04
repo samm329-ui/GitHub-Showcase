@@ -20,6 +20,32 @@ export type CdpClient = {
 };
 
 export const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+/**
+ * Reject if `promise` has not settled within `ms`.
+ *
+ * chrome-remote-interface has no request timeout of its own: when the browser
+ * process dies mid-request the promise simply never settles, which once parked
+ * a capture stage for over an hour. Every call that touches the browser goes
+ * through this bound.
+ */
+export async function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  message: string
+): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
 function endpoint(): { host: string; port: number } {
   const url = new URL(CHROME_DEBUG_URL);
   return { host: url.hostname, port: Number(url.port || 9222) };
@@ -91,10 +117,32 @@ export async function openTarget(): Promise<{
   targetId: string;
 }> {
   const { host, port } = endpoint();
-  await ensureBrowser();
-  const target = await CDP.New({ host, port });
-  const client = (await CDP({ target: target.id, host, port })) as CdpClient;
-  return { client, targetId: target.id };
+  let lastError: unknown = null;
+  // A browser that died between the availability probe and the request used
+  // to surface as an unretried `socket hang up`. Retry: `ensureBrowser`
+  // relaunches Chromium when the port is gone, so the second pass can work.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await ensureBrowser();
+      const target = await withTimeout<{ id: string }>(
+        CDP.New({ host, port }) as Promise<{ id: string }>,
+        10_000,
+        `CDP.New timed out after 10s on http://${host}:${port}`
+      );
+      const client = (await withTimeout(
+        CDP({ target: target.id, host, port }),
+        10_000,
+        `CDP connect timed out after 10s on target ${target.id}`
+      )) as CdpClient;
+      return { client, targetId: target.id };
+    } catch (error) {
+      lastError = error;
+      await sleep(500);
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error(`Could not open a browser target on http://${host}:${port}`);
 }
 
 export async function closeTarget(targetId: string): Promise<void> {
@@ -207,7 +255,14 @@ export async function navigate(
     () => true,
     () => false
   );
-  await client.Page.navigate({ url });
+  // The load-event race below bounds the wait for content, but the request
+  // that starts the navigation had no bound at all: a dead socket hung here
+  // forever. Start the navigation under the same timeout budget.
+  await withTimeout(
+    client.Page.navigate({ url }),
+    timeoutMs,
+    `Page.navigate to ${url} did not start within ${Math.round(timeoutMs / 1000)}s`
+  );
   const result = await Promise.race([
     loaded,
     sleep(timeoutMs).then(() => false),
