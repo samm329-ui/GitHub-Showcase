@@ -103,15 +103,29 @@ echo ========================================
 echo.
 echo  [1] GitHub Repository Showcase
 echo  [2] Lazy News Commentary
+echo  [R] Rate videos ^& see trends (dashboard)
 echo  [0] Exit
 echo.
 set "CHANNEL="
 set /p "CHANNEL=Choose pipeline: "
 if "!CHANNEL:~0,1!"=="1" goto github_interactive
 if "!CHANNEL:~0,1!"=="2" goto news_interactive
+if "!CHANNEL:~0,1!"=="R" goto rate_dashboard
+if "!CHANNEL:~0,1!"=="r" goto rate_dashboard
 if "!CHANNEL:~0,1!"=="0" goto done
 echo No valid option.
 goto done
+
+rem ---- rating dashboard: one page for every video from both pipelines ----
+rem Opens the browser on the local dashboard; this window hosts the tiny
+rem server that saves ratings. Close the window (or Ctrl+C) to stop it.
+:rate_dashboard
+echo.
+echo Opening the rating dashboard in your browser...
+echo Rate each video Poor / Weak / OK / Good / Excellent - future scripts learn from it.
+echo.
+call npm run rate
+goto menu
 
 rem ---- interactive GitHub channel: format submenu (Short-form unchanged) ----
 :github_interactive

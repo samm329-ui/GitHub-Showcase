@@ -686,6 +686,13 @@ async function main(): Promise<void> {
   } catch {
     /* dataset is archival; never block completion on it */
   }
+  try {
+    // Refresh the rating dashboard snapshot so trends include this episode.
+    const { writeDashboardSnapshot } = await import("../../rating-dashboard.js");
+    writeDashboardSnapshot();
+  } catch {
+    /* snapshot is a convenience view; never block completion on it */
+  }
 
   /* ---------------- Stage 8: history ---------------- */
   const history = new NewsHistory();

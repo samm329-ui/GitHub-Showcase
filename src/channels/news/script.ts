@@ -2,6 +2,7 @@ import type { EpisodeScript, NewsSegment, FactRecord, EvidenceLedger } from "./t
 import { extractNumbers, excerptContains, normalizeComparable, significantTokens } from "./ledger.js";
 import { groqChatCompletion, GroqError, type GroqUsage } from "../../groq.js";
 import { GROQ_MODEL } from "../../config.js";
+import { ratingStyleSection } from "../../rating-dashboard.js";
 
 /**
  * Script generation — Groq writes ONLY from the approved ledger.
@@ -79,6 +80,8 @@ export function buildScriptSystemPrompt(targetSeconds: number): string {
     "7. One story. No roundups. No 'meanwhile in other news'.",
     "8. Tag every segment with contentClass: fact | interpretation | satire.",
     "",
+    // The user's own ratings of finished episodes, once any exist.
+    ratingStyleSection("news"),
     "Output ONLY a JSON object, no prose, no code fences, exactly this shape:",
     "{",
     '  "workingTitle": "story headline (short, declarative)",',

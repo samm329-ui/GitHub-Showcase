@@ -70,6 +70,31 @@ For a compilation (many showcases back-to-back), read the index, filter by
 — the segments carry the measured spoken/caption text and per-segment timing
 in the same shapes the pipeline consumes.
 
+## Rating & trends dashboard
+
+Every record can carry the user's post-hoc rating of the finished video:
+
+```jsonc
+"rating": {
+  "score": 4,                 // 1 Poor · 2 Weak · 3 OK · 4 Good · 5 Excellent
+  "label": "Good",
+  "tags": ["Hook", "Facts"],  // optional chips
+  "note": "punchy opener",    // optional free text
+  "ratedAt": "…",
+  "posted": { "views": 12000, "likes": 340, "url": "…" }  // when posted; optional
+}
+```
+
+`run.bat` → **[R] Rate videos & see trends** opens the dashboard
+(`npm run rate`, a small local server on 127.0.0.1:4317): one page for both
+pipelines with a rated/unrated checklist, click any video to read its script
+(and preview the MP4), rate it, and see the timeline trend (average rating
+over time) plus which angle/style is working. The server reads this dataset
+directory live, and every pipeline run also refreshes a static snapshot at
+`dataset/dashboard.html`. Ratings feed back into scripting: the best-rated
+scripts are injected into the writer prompt as style examples and the
+worst-rated as anti-examples (with the user's note).
+
 ## Git
 
 `dataset/github/*.json`, `dataset/news/*.json` and the indexes are gitignored:

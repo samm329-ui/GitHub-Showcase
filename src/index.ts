@@ -955,6 +955,13 @@ async function main(): Promise<void> {
     } catch {
       // dataset is archival; never block completion on it
     }
+    try {
+      // Refresh the rating dashboard snapshot so trends include this run.
+      const { writeDashboardSnapshot } = await import("./rating-dashboard.js");
+      writeDashboardSnapshot();
+    } catch {
+      // snapshot is a convenience view; never block completion on it
+    }
     history.completeRepository(repo.nodeId, output, hashScript(plan));
     history.finishRun(runId, "succeeded", {
       stage: "qa",

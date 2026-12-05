@@ -112,6 +112,7 @@ checks
 banner
 echo " [1] GitHub Repository Showcase"
 echo " [2] Lazy News Commentary"
+echo " [R] Rate videos & see trends (dashboard)"
 echo " [0] Exit"
 echo
 read -r -p "Choose pipeline: " choice
@@ -185,6 +186,14 @@ case "$choice" in
         npm run start:news -- --approve "$gate" --run-dir "$rundir" ;;
       *) exit 0 ;;
     esac
+    pause ;;
+  R|r)
+    echo
+    echo "Opening the rating dashboard in your browser..."
+    echo "Rate each video Poor / Weak / OK / Good / Excellent - future scripts learn from it."
+    echo "Close this window (or Ctrl+C) to stop the dashboard server."
+    echo
+    npm run rate
     pause ;;
   *) exit 0 ;;
 esac

@@ -22,6 +22,7 @@
     "news:selftest-alignment": "node tools/run-python.mjs tools/python/align_audio.py --selftest",
     "scripts:list": "tsx tools/scripts-dataset.ts list",
     "scripts:show": "tsx tools/scripts-dataset.ts show",
+    "rate": "tsx src/rating-dashboard.ts",
     "fortress:build": "cargo build --release -p reach-app --manifest-path vendor/fortress-reach/Cargo.toml",
     "fortress:check": "cargo check --workspace --manifest-path vendor/fortress-reach/Cargo.toml"
   },

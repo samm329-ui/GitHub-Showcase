@@ -80,7 +80,34 @@ export type ScriptDatasetRecord = {
   approvals?: { gateA?: boolean; gateB?: boolean };
   /** Output MP4 path relative to the repo root, when the run produced one. */
   output?: string;
+  /**
+   * The user's own post-hoc rating of the finished video (see
+   * rating-dashboard.ts). Written only from the rating dashboard — pipeline
+   * upserts spread the existing record first, so a rating survives later
+   * phase writes. The script score and posted performance are kept apart:
+   * views depend on topic and timing, the score is about the script.
+   */
+  rating?: VideoRating;
 };
+
+export type VideoRating = {
+  /** 1..5 — see RATING_LABELS ("Excellent" is 5). */
+  score: number;
+  label: string;
+  tags?: string[];
+  note?: string;
+  ratedAt: string;
+  /** Real-world performance, filled in after posting. Optional. */
+  posted?: { views?: number; likes?: number; url?: string };
+};
+
+/** Human-readable names for the 1–5 scale, worst first. */
+export const RATING_LABELS = ["Poor", "Weak", "OK", "Good", "Excellent"] as const;
+
+export function ratingLabel(score: number): string {
+  const clamped = Math.max(1, Math.min(5, Math.round(score)));
+  return RATING_LABELS[clamped - 1];
+}
 
 export type DatasetIndexEntry = Pick<
   ScriptDatasetRecord,
@@ -176,6 +203,48 @@ export async function updateDatasetRecord(
     throw new ScriptDatasetError(`no dataset record for ${channel}/${id}`);
   }
   return saveDatasetRecord({ ...existing, ...patch, id, channel }, dir);
+}
+
+/**
+ * Save (or replace) the user's rating for one record. Scores are clamped to
+ * the 1–5 scale and labelled; empty optional fields are dropped rather than
+ * stored as noise. Posted performance merges into any existing values, so
+ * rating the script never wipes previously entered views/likes.
+ */
+export async function saveRating(
+  channel: DatasetChannel,
+  id: string,
+  input: {
+    score: number;
+    tags?: string[];
+    note?: string;
+    posted?: { views?: number; likes?: number; url?: string };
+  },
+  datasetDirOverride?: string
+): Promise<VideoRating> {
+  const existing = await readExisting(
+    recordPath(root(datasetDirOverride), channel, id)
+  );
+  if (!existing) {
+    throw new ScriptDatasetError(`no dataset record for ${channel}/${id}`);
+  }
+  const score = Math.max(1, Math.min(5, Math.round(input.score)));
+  const rating: VideoRating = {
+    score,
+    label: ratingLabel(score),
+    ratedAt: new Date().toISOString(),
+    ...(input.tags?.length ? { tags: input.tags } : {}),
+    ...(input.note?.trim() ? { note: input.note.trim() } : {}),
+  };
+  const posted = { ...existing.rating?.posted, ...input.posted };
+  const cleanPosted = {
+    ...(typeof posted.views === "number" && posted.views >= 0 ? { views: posted.views } : {}),
+    ...(typeof posted.likes === "number" && posted.likes >= 0 ? { likes: posted.likes } : {}),
+    ...(posted.url?.trim() ? { url: posted.url.trim() } : {}),
+  };
+  if (Object.keys(cleanPosted).length > 0) rating.posted = cleanPosted;
+  await updateDatasetRecord(channel, id, { rating }, datasetDirOverride);
+  return rating;
 }
 
 /** Read a record back; `null` when absent/corrupt. */

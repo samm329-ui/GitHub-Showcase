@@ -27,6 +27,7 @@ import {
 } from "./config.js";
 import { groqChatCompletion, GroqError, type GroqUsage } from "./groq.js";
 import { selectAngle, wordCount } from "./narration.js";
+import { ratingStyleSection } from "./rating-dashboard.js";
 import { toSpoken } from "./pronunciation.js";
 import { calloutTextFor } from "./callout-overlay.js";
 import { matchPriorityCategories } from "./github.js";
@@ -265,6 +266,9 @@ export function buildSystemPrompt(targetSeconds: number): string {
     "",
     ...STYLE_EXEMPLARS,
     "",
+    // The user's own ratings of finished videos, once any exist: their
+    // GOOD/EXCELLENT scripts as style references, POOR/WEAK as anti-examples.
+    ratingStyleSection("github"),
     "OUTPUT FORMAT — respond with ONLY a JSON object, no prose, no code fences, exactly this shape:",
     '{',
     '  "segments": [',
