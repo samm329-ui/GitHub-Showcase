@@ -242,8 +242,9 @@ export function prepareTtsText(input: string): string {
     .replace(/\bwww\.\S+/gi, " ");
 
   // Protect programming languages with symbols before general punctuation stripping
-  text = text.replace(/(?<![A-Za-z0-9])C#(?![\w#])/g, "C sharp");
-  text = text.replace(/(?<![A-Za-z0-9])C\+\+(?![\w+])/g, "C plus plus");
+  text = text.replace(/(?<![A-Za-z0-9])C#(?![\w#])/g, "cee sharp");
+  text = text.replace(/(?<![A-Za-z0-9])C\+\+(?![\w+])/g, "cee plus plus");
+  text = text.replace(/(?<![A-Za-z0-9])F#(?![\w#])/g, "eff sharp");
 
   // Rank numbers, issue numbers and social hashtags:
   // #1 tool / #1 on GitHub -> number one

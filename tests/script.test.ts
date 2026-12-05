@@ -331,6 +331,26 @@ describe("pronunciation", () => {
     );
   });
 
+  test("unknown acronym-shaped names are spelled instead of slurred", () => {
+    assert.equal(
+      toSpoken("SGLang serves a GPT model, NASA style, BFF approved"),
+      "S G L ang serves a G P T model, nasa style, bee eff eff approved"
+    );
+    assert.equal(toSpoken("an ABTest variant"), "an A B T est variant");
+  });
+
+  test("word-pronounced acronyms keep their spoken form, letter ones are spelled", () => {
+    assert.equal(
+      toSpoken("JSON in RAM, VRAM on the GPU, CUDA cores"),
+      "jay son in ram, vee ram on the G P U, cuda cores"
+    );
+    assert.equal(
+      toSpoken("SQL, YAML and TOML in a WASM DAW with MIDI, ASIO and PostgreSQL"),
+      "S Q L, yam el and tomol in a wasum daw with mid ee, ah see oh and Postgres S Q L"
+    );
+    assert.equal(toSpoken("BIOS, NAS and SAN over HTTP"), "bios, nahs and san over aitch tee tee pee");
+  });
+
   test("AI is spelled as two letter names", () => {
     assert.equal(toSpoken("AI tools and AIs"), "ay eye tools and ay eyes");
     // Lowercase "ai" is left alone: it is also a product-name suffix

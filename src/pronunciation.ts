@@ -14,11 +14,18 @@
  * rewritten when the author actually wrote the acronym.
  *
  * An acronym with a doubled letter ("LLM", "HTTPS", "CSS") is spelled
- * with letter *names* ("el el em", "aitch tee tee pee ess") rather than
- * spaced capitals. The voice merges two identical spaced letters into
- * one sound — "L L M" is heard as "LMS", "H T T P S" as "HTPS" — while
- * repeated letter-name words survive synthesis intact. Distinct-letter
- * acronyms keep spaced capitals, which the voice reads reliably.
+ * with letter *names* ("el el em", "aitch tee tee pee ess", "see ess
+ * ess") rather than spaced capitals. The voice merges two identical
+ * spaced letters into one sound — "L L M" is heard as "LMS", "H T T P S"
+ * as "HTPS" — while repeated letter-name words are pronounced in full
+ * (and the duplicate-word pass in tts-text.ts exempts letter names so
+ * they are never collapsed). Distinct-letter acronyms keep spaced
+ * capitals, which the voice reads reliably.
+ *
+ * Anything acronym-shaped that still is not in the dictionary (a new
+ * product name like "SGLang", "GPT") is spelled generically by
+ * `toSpoken` — see `spellGenericAcronym` — so an unknown name degrades
+ * to clear letters instead of a slurred pseudo-word.
  */
 
 export type PronunciationEntry = {
@@ -39,10 +46,20 @@ const EXACT: PronunciationEntry[] = [
   { display: "SQLite", spoken: "S Q Lite", matchMode: "case-insensitive" },
   { display: "SQL", spoken: "S Q L", matchMode: "case-insensitive" },
   { display: "HTTP", spoken: "aitch tee tee pee", matchMode: "case-insensitive" },
-  { display: "JSON", spoken: "J S O N", matchMode: "case-insensitive" },
-  { display: "YAML", spoken: "Y A M L", matchMode: "case-insensitive" },
+  { display: "JSON", spoken: "jay son", matchMode: "case-insensitive" },
+  { display: "YAML", spoken: "yam el", matchMode: "case-insensitive" },
+  { display: "TOML", spoken: "tomol", matchMode: "case-insensitive" },
+  { display: "BIOS", spoken: "bios", matchMode: "case-insensitive" },
+  { display: "NAS", spoken: "nahs", matchMode: "case-insensitive" },
+  { display: "SAN", spoken: "san", matchMode: "case-insensitive" },
   { display: "CLI", spoken: "C L I", matchMode: "case-insensitive" },
   { display: "GPU", spoken: "G P U", matchMode: "case-insensitive" },
+  { display: "RAM", spoken: "ram", matchMode: "case-insensitive" },
+  { display: "VRAM", spoken: "vee ram", matchMode: "case-insensitive" },
+  { display: "DRAM", spoken: "dee ram", matchMode: "case-insensitive" },
+  { display: "SRAM", spoken: "ess ram", matchMode: "case-insensitive" },
+  { display: "CUDA", spoken: "cuda", matchMode: "case-insensitive" },
+  { display: "NASA", spoken: "nasa", matchMode: "case-insensitive" },
   { display: "CPU", spoken: "C P U", matchMode: "case-insensitive" },
   { display: "API", spoken: "A P I", matchMode: "case-insensitive" },
   { display: "AI", spoken: "ay eye", matchMode: "exact" },
@@ -54,6 +71,11 @@ const EXACT: PronunciationEntry[] = [
   { display: "DNS", spoken: "D N S", matchMode: "case-insensitive" },
   { display: "VPN", spoken: "V P N", matchMode: "case-insensitive" },
   { display: "TCP", spoken: "T C P", matchMode: "case-insensitive" },
+  { display: "GPT", spoken: "G P T", matchMode: "case-insensitive" },
+  { display: "SGLang", spoken: "S G L ang", matchMode: "case-insensitive" },
+  { display: "OpenAI", spoken: "Open A I", matchMode: "case-insensitive" },
+  { display: "ChatGPT", spoken: "Chat G P T", matchMode: "case-insensitive" },
+  { display: "uv", spoken: "U V", matchMode: "case-insensitive" },
   { display: "SDK", spoken: "S D K", matchMode: "case-insensitive" },
   { display: "TUI", spoken: "T U I", matchMode: "case-insensitive" },
   { display: "SSR", spoken: "ess ess ar", matchMode: "case-insensitive" },
@@ -76,12 +98,12 @@ const EXACT: PronunciationEntry[] = [
   { display: "npm", spoken: "n p m", matchMode: "case-insensitive" },
   { display: "pnpm", spoken: "p n p m", matchMode: "case-insensitive" },
   { display: "pip", spoken: "pip", matchMode: "case-insensitive" },
-  { display: "JSONL", spoken: "J S O N L", matchMode: "case-insensitive" },
+  { display: "JSONL", spoken: "jay son el", matchMode: "case-insensitive" },
   { display: "GitHub Actions", spoken: "GitHub Actions", matchMode: "exact" },
   { display: "macOS", spoken: "Mac O S", matchMode: "exact" },
   { display: "Linux", spoken: "Linux", matchMode: "exact" },
   { display: "Windows", spoken: "Windows", matchMode: "exact" },
-  { display: "PostgreSQL", spoken: "Postgres Q L", matchMode: "exact" },
+  { display: "PostgreSQL", spoken: "Postgres S Q L", matchMode: "exact" },
   { display: "FFI", spoken: "eff eff eye", matchMode: "case-insensitive" },
   { display: "PEP 8", spoken: "P E P eight", matchMode: "exact" },
   { display: "GitHub", spoken: "Git Hub", matchMode: "exact" },
@@ -102,7 +124,7 @@ const EXACT: PronunciationEntry[] = [
   { display: "RAG", spoken: "R A G", matchMode: "exact" },
   { display: "REST", spoken: "rest", matchMode: "exact" },
   { display: "gRPC", spoken: "G R P C", matchMode: "case-insensitive" },
-  { display: "WASM", spoken: "W A S M", matchMode: "case-insensitive" },
+  { display: "WASM", spoken: "wasum", matchMode: "case-insensitive" },
   { display: "OAuth", spoken: "O Auth", matchMode: "exact" },
   { display: "JWT", spoken: "J W T", matchMode: "case-insensitive" },
   { display: "ORM", spoken: "O R M", matchMode: "case-insensitive" },
@@ -112,18 +134,19 @@ const EXACT: PronunciationEntry[] = [
   { display: "XML", spoken: "X M L", matchMode: "case-insensitive" },
   { display: "UUID", spoken: "you you eye dee", matchMode: "case-insensitive" },
   { display: "VLM", spoken: "V L M", matchMode: "case-insensitive" },
-  { display: "DAW", spoken: "D A W", matchMode: "case-insensitive" },
+  { display: "DAW", spoken: "daw", matchMode: "case-insensitive" },
   { display: "CTF", spoken: "C T F", matchMode: "case-insensitive" },
   { display: "OSINT", spoken: "O S I N T", matchMode: "case-insensitive" },
-  { display: "MIDI", spoken: "M I D I", matchMode: "case-insensitive" },
+  { display: "MIDI", spoken: "mid ee", matchMode: "case-insensitive" },
   { display: "VST3", spoken: "V S T three", matchMode: "case-insensitive" },
   { display: "VST", spoken: "V S T", matchMode: "case-insensitive" },
-  { display: "ASIO", spoken: "A S I O", matchMode: "case-insensitive" },
+  { display: "ASIO", spoken: "ah see oh", matchMode: "case-insensitive" },
   { display: "STL", spoken: "S T L", matchMode: "case-insensitive" },
   { display: "CAD", spoken: "C A D", matchMode: "exact" },
   { display: "GUI", spoken: "G U I", matchMode: "case-insensitive" },
-  { display: "C++", spoken: "C plus plus", matchMode: "case-insensitive" },
-  { display: "C#", spoken: "C sharp", matchMode: "case-insensitive" },
+  { display: "C++", spoken: "cee plus plus", matchMode: "case-insensitive" },
+  { display: "C#", spoken: "cee sharp", matchMode: "case-insensitive" },
+  { display: "F#", spoken: "eff sharp", matchMode: "case-insensitive" },
   { display: "README", spoken: "read me", matchMode: "case-insensitive" },
   { display: "EMFILE", spoken: "em file", matchMode: "case-insensitive" },
   { display: "bunx", spoken: "bun X", matchMode: "case-insensitive" },
@@ -153,6 +176,31 @@ const COMPACT_FORMS = new Map(
 );
 const SPACED_RUN = /\b(?:[A-Za-z] ){1,9}[A-Za-z]\b/g;
 
+const LETTER_NAMES: Record<string, string> = {
+  A: "ay", B: "bee", C: "cee", D: "dee", E: "ee", F: "eff", G: "gee",
+  H: "aitch", I: "eye", J: "jay", K: "kay", L: "el", M: "em", N: "en",
+  O: "oh", P: "pee", Q: "cue", R: "ar", S: "ess", T: "tee", U: "you",
+  V: "vee", W: "double-u", X: "ex", Y: "why", Z: "zee",
+};
+
+/**
+ * Spell an uppercase acronym the way it is actually pronounced: spaced
+ * capitals when every letter is distinct ("G P T"), repeated letter
+ * names when a letter repeats ("BFF" → "bee eff eff") — the spaced-
+ * capital form ("F F") is what the voice merges into one sound.
+ */
+export function spellGenericAcronym(upper: string): string {
+  const letters = upper.toUpperCase().split("");
+  const hasRepeat = letters.some((ch, i) => ch === letters[i - 1]);
+  if (!hasRepeat) return letters.join(" ");
+  return letters.map(ch => LETTER_NAMES[ch] ?? ch).join(" ");
+}
+
+/** All-caps tokens the dictionary did not claim, e.g. "GPT", "NASA". */
+const GENERIC_CAPS = /(?<![\w.])[A-Z]{2,10}\b/g;
+/** Acronym prefix + lowercase tail, e.g. "SGLang", "ABTest". */
+const GENERIC_PREFIX = /(?<![\w.])([A-Z]{3,})([a-z]{2,})\b/g;
+
 /**
  * Rewrite text for speech without touching the on-screen spelling.
  * Replacement is whole-token so `Go` inside `Google` is never rewritten.
@@ -180,6 +228,15 @@ export function toSpoken(text: string): string {
       return `${entry.spoken}${typeof suffix === "string" ? " s" : ""}`;
     });
   }
+  // Generic fallback for acronym-shaped tokens no entry claimed (new
+  // product names): spell them so the voice reads letters, not a slur.
+  // Runs after the dictionary, whose spaced/letter-name output contains
+  // no 2+-letter uppercase runs for these patterns to re-match.
+  spoken = spoken.replace(GENERIC_CAPS, token => spellGenericAcronym(token));
+  spoken = spoken.replace(
+    GENERIC_PREFIX,
+    (_m, prefix: string, tail: string) => `${spellGenericAcronym(prefix)} ${tail}`
+  );
   return spoken;
 }
 

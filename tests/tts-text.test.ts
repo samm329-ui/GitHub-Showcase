@@ -53,7 +53,7 @@ describe("speech text normalisation", () => {
   test("the pronunciation dictionary is applied last", () => {
     assert.equal(
       prepareTtsText("Use API, CLI, GitHub and C++."),
-      "Use A P I, C L I, Git Hub and C plus plus."
+      "Use A P I, C L I, Git Hub and cee plus plus."
     );
     assert.equal(
       prepareTtsText("The README mentions EMFILE."),
@@ -87,7 +87,7 @@ describe("speech text normalisation", () => {
       prepareTtsText("V L L M and H T T P"),
       "vee el el em and aitch tee tee pee"
     );
-    assert.equal(prepareTtsText("M C P and A S I O"), "M C P and A S I O");
+    assert.equal(prepareTtsText("M C P and A S I O"), "M C P and ah see oh");
     // Multi-character duplicate words across a slash still collapse.
     assert.equal(prepareTtsText("API/API is one entry"), "A P I is one entry");
   });
@@ -152,7 +152,7 @@ describe("speech text normalisation", () => {
     // C# and C++
     assert.equal(
       prepareTtsText("Built with C# and C++ for high performance."),
-      "Built with C sharp and C plus plus for high performance."
+      "Built with cee sharp and cee plus plus for high performance."
     );
 
     // Hashtags
