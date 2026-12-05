@@ -49,6 +49,7 @@ import { validateScript } from "./narration.js";
 import {
   ttsPaths,
   concatChunks,
+  seedFromRunId,
   synthesizeSegments,
   toTimedChunks,
 } from "./voice.js";
@@ -583,10 +584,12 @@ async function main(): Promise<void> {
     currentStage = "tts";
     history.setRunStage(runId, "tts");
     const audioDir = path.join(workDir, "audio");
-    log(`Stage 4/9: Synthesizing ${plan.segments.length} chunks (voice=${TTS_VOICE}, speed=${TTS_SPEED})...`);
+    const voiceSeed = seedFromRunId(runId);
+    log(`Stage 4/9: Synthesizing ${plan.segments.length} chunks (voice=${TTS_VOICE}, speed=${TTS_SPEED}, seed=${voiceSeed})...`);
     const synthesized = await synthesizeSegments(plan.segments, audioDir, {
       voice: TTS_VOICE,
       speed: TTS_SPEED,
+      seed: voiceSeed,
       // One model load now serves every segment, so this stage can run for a
       // few minutes with no other output. Report each finished chunk.
       onProgress: (done, total, segmentId) =>

@@ -27,7 +27,7 @@ import {
 } from "./config.js";
 import { groqChatCompletion, GroqError, type GroqUsage } from "./groq.js";
 import { selectAngle, wordCount } from "./narration.js";
-import { ratingStyleSection } from "./rating-dashboard.js";
+import { collectDashboardData, ratingStyleSection, type DashboardRecord } from "./rating-dashboard.js";
 import { toSpoken } from "./pronunciation.js";
 import { calloutTextFor } from "./callout-overlay.js";
 import { matchPriorityCategories } from "./github.js";
@@ -185,6 +185,112 @@ const STYLE_EXEMPLARS = [
 }`,
 ];
 
+/* ------------------------------------------------------------------ */
+/* Anti-repetition: recent openings/callouts the writer must vary from */
+/* ------------------------------------------------------------------ */
+
+const NOVELTY_STOPWORDS = new Set([
+  "the", "a", "an", "and", "or", "for", "with", "your", "you", "that", "this",
+  "from", "into", "over", "when", "what", "every", "just", "like",
+]);
+
+/** Content words of a sentence, for template-drift comparison. */
+export function contentWordSet(text: string): Set<string> {
+  const words = text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  return new Set(words.filter(w => w.length > 3 && !NOVELTY_STOPWORDS.has(w)));
+}
+
+/** Jaccard similarity (0..1) over content words — 1 means same template. */
+export function textSimilarity(a: string, b: string): number {
+  const setA = contentWordSet(a);
+  const setB = contentWordSet(b);
+  if (setA.size === 0 || setB.size === 0) return 0;
+  let shared = 0;
+  for (const word of setA) if (setB.has(word)) shared += 1;
+  return shared / (setA.size + setB.size - shared);
+}
+
+function recentGithubRecords(): DashboardRecord[] {
+  try {
+    return collectDashboardData().channels.github;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Prompt section listing the last videos' openings and callouts, so the
+ * writer deliberately varies its shapes instead of drifting into the same
+ * template ("X orchestrates…", "pip install steps and Docker") every run.
+ * Records arrive newest-first; the current run is not saved yet, so this
+ * only ever lists previous videos.
+ */
+export function recentNoveltySection(records: DashboardRecord[], limit = 6): string {
+  const recent = records.slice(0, limit);
+  if (recent.length === 0) return "";
+  const lines: string[] = [
+    "",
+    "RECENT OPENINGS FROM YOUR LAST VIDEOS — do not reuse these sentence shapes,",
+    "verbs or rhythms. Choose a deliberately different opening structure:",
+    "",
+  ];
+  for (const r of recent) {
+    if (r.firstLine) lines.push(`- "${r.firstLine}" (${r.title})`);
+  }
+  const callouts = recent.flatMap(r =>
+    r.segments.filter(s => s.callout).map(s => ({ callout: s.callout!, title: r.title }))
+  );
+  if (callouts.length > 0) {
+    lines.push(
+      "",
+      "RECENT CALLOUT PHRASES — pick different, more specific ones:",
+      ""
+    );
+    for (const c of callouts.slice(0, 8)) lines.push(`- "${c.callout}" (${c.title})`);
+  }
+  lines.push("");
+  return lines.join("\n");
+}
+
+/**
+ * Template-drift warnings for a finished draft: opening or callout copy that
+ * closely matches a recent video's. The prompt section above is the
+ * prevention; this is the tripwire that makes a miss visible in the run log.
+ */
+export function noveltyWarnings(
+  segments: { spokenText: string; calloutText?: string | null }[],
+  records: DashboardRecord[],
+  threshold = 0.55
+): string[] {
+  const warnings: string[] = [];
+  const opening = segments[0]?.spokenText ?? "";
+  if (opening) {
+    for (const r of records.slice(0, 6)) {
+      const score = textSimilarity(opening, r.firstLine);
+      if (score >= threshold) {
+        warnings.push(
+          `novelty: opening is ${Math.round(score * 100)}% similar to ${r.title}'s opening — template drift`
+        );
+        break;
+      }
+    }
+  }
+  const recentCallouts = records
+    .slice(0, 6)
+    .flatMap(r => r.segments.filter(s => s.callout).map(s => ({ text: s.callout!, title: r.title })));
+  for (const seg of segments) {
+    const callout = seg.calloutText?.trim();
+    if (!callout) continue;
+    const hit = recentCallouts.find(c => textSimilarity(callout, c.text) >= threshold);
+    if (hit) {
+      warnings.push(
+        `novelty: callout "${callout}" closely matches recent "${hit.text}" (${hit.title})`
+      );
+    }
+  }
+  return warnings;
+}
+
 export function buildSystemPrompt(targetSeconds: number): string {
   const words = estimatedWordsForSeconds(targetSeconds);
   return [
@@ -197,7 +303,8 @@ export function buildSystemPrompt(targetSeconds: number): string {
     "someone who has never opened this repo.",
     "",
     "Voice and tone:",
-    "- Not a press release. Short sentences. Contractions. Concrete claims. Flat, even delivery.",
+    "- Not a press release. Short sentences. Contractions. Concrete claims. Energy follows the arc",
+    "  below: peaks short and punchy, valleys plain and calm. A flat, even script gets skipped.",
     "- NEVER ask a question. No rhetorical questions, no question marks, no rising-intonation prompts",
     "  that invite a reply. The voice model cannot deliver questions. Every line is a statement.",
     "- Front-load the verb. Banned openers: \"designed to\", \"built to\", \"whether you\", \"it is worth",
@@ -210,6 +317,18 @@ export function buildSystemPrompt(targetSeconds: number): string {
     "- One everyday analogy per video, at most. Two becomes a bit; zero is fine. Never a padded metaphor.",
     "- Say the repository name ONCE near the opening (and at most one more time later).",
     "- No hype adjectives ('revolutionary', 'game-changing', 'blazingly fast') unless a fact supports them.",
+    "",
+    "ENERGY ARC — every script rides this tension curve, like any short that holds attention:",
+    "- HOOK (peak, first 3 seconds): open on the sharpest pain, superpower or number. First sentence",
+    "  at most 8 words. No warm-up, no throat-clearing, no name-first introduction before the hook lands.",
+    "- GROUND (brief dip): one plain sentence of context — whose problem this is, in everyday words.",
+    "- BUILD (tension rises): explain, then demo, escalate toward the click moment. Show the",
+    "  before/after contrast and the concrete artifact. Sentences shorten as the tension rises.",
+    "- PAYOFF (release): the result lands concretely — the artifact, the number, the saved step.",
+    "- CLOSE (highest note, the video ends here): the cta is a short imperative of at most 6 words tied",
+    "  to the viewer's own work. No caveat after it, no soft fade-out ('consider checking it out').",
+    "  Install and caveat beats live in the dip BEFORE the payoff — never end a video on them.",
+    "- Three same-length sentences in a row flatten the arc. Vary sentence length deliberately.",
     "",
     "Sharpness rules (these decide whether the script gets kept):",
     "- Every sentence names at least one concrete noun from THIS repository: a feature, command, number,",
@@ -232,22 +351,25 @@ export function buildSystemPrompt(targetSeconds: number): string {
     "- Short sentences, one idea each, natural contractions, occasional \"you\" address.",
     "- If a technical acronym is uncommon, write it in normal casing: \"LLM\", \"CSS\", \"CLI\". The",
     "  TTS layer spells them for speech; do not write spaced-out letters yourself.",
-    "- At least one punchy sentence under 6 words. No sentence over 18 words.",
+    "- The first sentence and the final sentence are each at most 8 words (the final one at most 6).",
+    "  No sentence over 18 words.",
     "",
     "Structure (in this order, but let the evidence shape the wording):",
     "  1. hook/identity — the viewer's pain or superpower FIRST, then the repository name, then the",
     "     one-line purpose. Formula: \"Monthly invoices pile up. NAME does the math for you.\" Two",
     "     statements max, with the name inside them. Declarative only, never a question. Vary the",
-    "     opening; avoid stock starts like 'Struggling to' or 'Need to'.",
+    "     opening; avoid stock starts like 'Struggling to' or 'Need to'. This is the HOOK peak of the arc.",
     "  2. explain — how it actually works. Mechanism before metrics, always. Anchor the machinery in",
     "     plain words as you go.",
     "  3. demo — a concrete, practical use from the evidence, with its artifact or number. Derive the",
-    "     scene ONLY from the evidence. Show the concrete use, not a question.",
+    "     scene ONLY from the evidence. Show the concrete use, not a question. Tension builds here toward",
+    "     the payoff: before/after contrast, artifact in hand, the click moment.",
     "  4. install — describe setup in plain words: where the steps live, which platforms are supported.",
     "     Never speak an install command, a package path or a command-line flag.",
     "  5. caveat (optional) — an honest limitation, only if one exists in the evidence.",
     "  6. cta — tie the action to THEIR life (\"try it on your next deploy\", \"compare it with your",
-    "     current setup\"). Avoid 'star the repo' as a stock CTA; name a concrete next action.",
+    "     current setup\"). Avoid 'star the repo' as a stock CTA; name a concrete next action. This is",
+    "     the closing peak of the arc: at most 6 words, imperative, the highest-energy line in the script.",
     "",
     "Hard honesty rules:",
     "- Use ONLY what is in the facts and README excerpt you are given. Never invent benchmarks, user counts,",
@@ -269,6 +391,9 @@ export function buildSystemPrompt(targetSeconds: number): string {
     // The user's own ratings of finished videos, once any exist: their
     // GOOD/EXCELLENT scripts as style references, POOR/WEAK as anti-examples.
     ratingStyleSection("github"),
+    "",
+    // Anti-repetition: recent openings/callouts the writer must vary from.
+    recentNoveltySection(recentGithubRecords()),
     "OUTPUT FORMAT — respond with ONLY a JSON object, no prose, no code fences, exactly this shape:",
     '{',
     '  "segments": [',
@@ -710,6 +835,29 @@ export async function composeLlmScript(
       `estimated ${estimated.toFixed(1)}s is below the ${MIN_DURATION_SECONDS}s minimum target`
     );
   }
+
+  // Energy-arc tripwires: a long-winded opening or a soft, long-winded close
+  // flatten the hook/peak the prompt asks for. Warnings only — the draft is
+  // already validated; these show up in the run log for the next retry lens.
+  const sentenceWords = (text: string): number =>
+    text.split(/\s+/).filter(Boolean).length;
+  const lastSentence = (text: string): string =>
+    text.split(/[.!?]+/).map(s => s.trim()).filter(Boolean).at(-1) ?? text;
+  const firstText = plan.segments[0]?.spokenText ?? "";
+  const lastText = plan.segments.at(-1)?.spokenText ?? "";
+  const openingWords = sentenceWords(firstText.split(/[.!?]+/)[0] ?? firstText);
+  const closingWords = sentenceWords(lastSentence(lastText));
+  if (openingWords > 8) {
+    warnings.push(
+      `arc: opening sentence is ${openingWords} words; the hook peak wants 8 or fewer`
+    );
+  }
+  if (closingWords > 6) {
+    warnings.push(
+      `arc: closing sentence is ${closingWords} words; the high-note close wants 6 or fewer`
+    );
+  }
+  warnings.push(...noveltyWarnings(plan.segments, recentGithubRecords()));
 
   const angle = selectAngle(ledger, repo);
   plan.angle = angle.angle;

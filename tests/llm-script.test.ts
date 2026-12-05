@@ -219,7 +219,10 @@ describe("llm prompt construction", () => {
     assert.match(prompt, /NEVER ask a question/);
     assert.match(prompt, /Never speak an install command/);
     assert.doesNotMatch(prompt, /occasional question/);
-    assert.doesNotMatch(prompt, /pip install|go install github/);
+    // No exemplar segment may speak an install command. (Recent callouts are
+    // quoted in the anti-repetition section as phrases to avoid, which is
+    // not spoken text — hence the assertion targets spokenText fields.)
+    assert.doesNotMatch(prompt, /"spokenText":\s*"[^"]*pip install|"spokenText":\s*"[^"]*go install github/);
   });
 
   test("generated question marks are neutralised before TTS and captions", () => {

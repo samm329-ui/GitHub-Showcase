@@ -35,7 +35,12 @@ import {
   type VideoRating,
 } from "./script-dataset.js";
 
-export type DashboardSegment = { purpose?: string; text: string; caption?: string };
+export type DashboardSegment = {
+  purpose?: string;
+  text: string;
+  caption?: string;
+  callout?: string;
+};
 
 export type DashboardRecord = {
   id: string;
@@ -98,7 +103,15 @@ function segmentOf(raw: unknown): DashboardSegment | null {
     : undefined;
   const purpose = [seg.purpose, seg.delivery, seg.contentClass]
     .find((v): v is string => typeof v === "string" && v.trim().length > 0);
-  return { text: text.trim(), ...(caption ? { caption } : {}), ...(purpose ? { purpose } : {}) };
+  const callout = typeof seg.calloutText === "string" && seg.calloutText.trim()
+    ? seg.calloutText.trim()
+    : undefined;
+  return {
+    text: text.trim(),
+    ...(caption ? { caption } : {}),
+    ...(purpose ? { purpose } : {}),
+    ...(callout ? { callout } : {}),
+  };
 }
 
 function summarise(record: ScriptDatasetRecord): DashboardRecord {

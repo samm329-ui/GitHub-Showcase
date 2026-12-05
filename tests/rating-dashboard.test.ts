@@ -17,6 +17,13 @@ import {
   buildRatingStyleSection,
   type DashboardRecord,
 } from "../src/rating-dashboard.js";
+import {
+  buildSystemPrompt,
+  noveltyWarnings,
+  recentNoveltySection,
+  textSimilarity,
+} from "../src/llm-script.js";
+import { seedFromRunId } from "../src/voice.js";
 
 function tempDataset(): string {
   return mkdtempSync(path.join(tmpdir(), "showcase-ratings-"));
@@ -185,5 +192,79 @@ describe("learning feedback", () => {
       "github"
     );
     assert.equal(empty, "", "no ratings yet → no section (prompt unchanged)");
+  });
+});
+
+describe("per-run voice seed", () => {
+  test("is deterministic per run and varies between runs", () => {
+    assert.equal(seedFromRunId("abc12345"), seedFromRunId("abc12345"));
+    assert.notEqual(seedFromRunId("abc12345"), seedFromRunId("def67890"));
+    const seed = seedFromRunId("abc12345");
+    assert.ok(seed >= 0 && seed < 1_000_000_000);
+  });
+});
+
+describe("anti-repetition novelty", () => {
+  function fakeRecord(id: string, firstLine: string, callout?: string): DashboardRecord {
+    return {
+      id,
+      channel: "github",
+      title: `owner/${id}`,
+      subject: "",
+      phase: "completed",
+      createdAt: "2026-12-01T00:00:00.000Z",
+      outputExists: false,
+      kind: "trade-off",
+      firstLine,
+      segments: [{ text: firstLine, ...(callout ? { callout } : {}) }],
+      rating: null,
+    };
+  }
+
+  test("similarity is high for the same template, low for a fresh shape", () => {
+    const a = "Haystack orchestrates LLM pipelines for support teams";
+    const b = "Haystack orchestrates LLM pipelines for customer teams";
+    const c = "Your support inbox just sorted itself";
+    assert.ok(textSimilarity(a, b) > 0.55, "template twin scores high");
+    assert.ok(textSimilarity(a, c) < 0.3, "fresh opening scores low");
+  });
+
+  test("the prompt section lists recent openings and callouts to avoid", () => {
+    const section = recentNoveltySection([
+      fakeRecord("one", "Haystack orchestrates LLM pipelines", "pip install steps"),
+      fakeRecord("two", "Tickets pile up every Monday morning", "modular pipelines"),
+    ]);
+    assert.ok(section.includes("RECENT OPENINGS"));
+    assert.ok(section.includes("Haystack orchestrates LLM pipelines"));
+    assert.ok(section.includes("pip install steps"));
+    assert.equal(recentNoveltySection([]), "");
+  });
+
+  test("a drifting draft produces novelty warnings, a fresh one does not", () => {
+    const recent = [fakeRecord("one", "Haystack orchestrates LLM pipelines for you", "pip install steps and Docker")];
+    const drifting = noveltyWarnings(
+      [{ spokenText: "Haystack orchestrates LLM pipelines for your team", calloutText: "pip install steps and Docker" }],
+      recent
+    );
+    assert.ok(drifting.some(w => w.includes("novelty: opening")));
+    assert.ok(drifting.some(w => w.includes("novelty: callout")));
+
+    const fresh = noveltyWarnings(
+      [{ spokenText: "Support tickets ate your Friday again", calloutText: "retrieval nodes pipeline diagram" }],
+      recent
+    );
+    assert.deepEqual(fresh, []);
+  });
+});
+
+describe("energy arc prompt", () => {
+  test("the system prompt demands hook peak, build, payoff and high-note close", () => {
+    const prompt = buildSystemPrompt(35);
+    assert.match(prompt, /ENERGY ARC/);
+    assert.match(prompt, /HOOK \(peak/);
+    assert.match(prompt, /BUILD \(tension rises\)/);
+    assert.match(prompt, /CLOSE \(highest note/);
+    assert.match(prompt, /at most 6 words/);
+    assert.match(prompt, /never end a video on them/i);
   });
 });

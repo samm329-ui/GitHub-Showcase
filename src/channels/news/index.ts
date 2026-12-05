@@ -11,6 +11,7 @@ import {
 } from "../../config.js";
 import { groqChatCompletion } from "../../groq.js";
 import {
+  seedFromRunId,
   synthesizeSegments,
   concatChunks,
   toTimedChunks,
@@ -546,7 +547,7 @@ async function main(): Promise<void> {
     log(`Stage 4: synthesizing ${script.narration.length} chunks (voice=${newsVoice}, speed=${newsSpeed})â€¦`);
     const narrationSegments = mapSegments(script);
     const audioDir = path.join(runDir, "audio");
-    const chunks = await synthesizeSegments(narrationSegments, audioDir, { voice: newsVoice, speed: newsSpeed, lang: newsLang });
+    const chunks = await synthesizeSegments(narrationSegments, audioDir, { voice: newsVoice, speed: newsSpeed, lang: newsLang, seed: seedFromRunId(runId) });
     const measured = await concatChunks(chunks, narrationPath, TTS_PAUSE_BETWEEN_SEGMENTS_MS, narrationSegments);
     timedChunks = toTimedChunks(chunks, narrationSegments, TTS_PAUSE_BETWEEN_SEGMENTS_MS);
     durationMs = timedChunks.reduce((acc, c) => Math.max(acc, c.endMs), 0) || measured.durationMs;

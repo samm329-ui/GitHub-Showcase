@@ -187,6 +187,14 @@ export type SynthesizeOptions = {
   speed?: number;
   lang?: string;
   /**
+   * Per-run TTS seed. The pipeline derives it from the runId, so the same
+   * run re-synthesizes identically (resume-safe) while different videos get
+   * naturally different deliveries from the same voice. `CHATTERBOX_SEED`
+   * in the environment pins it for listening tests; otherwise a fresh
+   * process-derived seed is used.
+   */
+  seed?: number;
+  /**
    * Optional progress reporter. Fired once per completed chunk with
    * (chunksDone, chunksTotal, segmentId). Additive: callers that do not pass it
    * see exactly the same behavior as before.
@@ -205,7 +213,18 @@ type TtsContext = {
   voice: string;
   speed: number;
   lang: string;
+  seed: number;
 };
+
+/** Deterministic FNV-1a seed from a run id, in torch's comfortable range. */
+export function seedFromRunId(runId: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < runId.length; i += 1) {
+    hash ^= runId.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0) % 1_000_000_000;
+}
 
 /**
  * Windows consoles inherit a legacy OEM code page, and Chatterbox tokenizes
@@ -227,6 +246,11 @@ async function ttsContext(options: SynthesizeOptions = {}): Promise<TtsContext> 
   const voice = options.voice ?? TTS_VOICE;
   const speed = options.speed ?? TTS_SPEED;
   const lang = options.lang ?? TTS_LANG;
+  const seed =
+    options.seed ??
+    (process.env.CHATTERBOX_SEED !== undefined
+      ? CHATTERBOX.seed
+      : seedFromRunId(`${process.pid}-${Date.now()}`));
 
   // A path-like voice is a reference clip, not a Kokoro-style voice id. Never
   // silently degrade to the built-in voice when the chosen character voice is
@@ -237,7 +261,7 @@ async function ttsContext(options: SynthesizeOptions = {}): Promise<TtsContext> 
         "Set CHATTERBOX_VOICE to a >5s WAV or to \"builtin\"."
     );
   }
-  return { paths, python, voice, speed, lang };
+  return { paths, python, voice, speed, lang, seed };
 }
 
 function ttsArgs(ctx: TtsContext): string[] {
@@ -252,7 +276,7 @@ function ttsArgs(ctx: TtsContext): string[] {
     "--temperature", String(CHATTERBOX.temperature),
     "--top-p", String(CHATTERBOX.topP),
     "--repetition-penalty", String(CHATTERBOX.repetitionPenalty),
-    "--seed", String(CHATTERBOX.seed),
+    "--seed", String(ctx.seed),
   ];
 }
 
