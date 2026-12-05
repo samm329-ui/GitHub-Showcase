@@ -80,15 +80,28 @@ describe("speech text normalisation", () => {
   });
 
   test("spelled acronyms survive speech normalisation", () => {
-    assert.equal(prepareTtsText("L L M s and C S S"), "L L M s and C S S");
-    assert.equal(prepareTtsText("V L L M and H T T P"), "V L L M and H T T P");
+    // Doubled letters become letter names: spaced capitals ("C S S") are
+    // merged into one sound by the voice, letter names are not.
+    assert.equal(prepareTtsText("L L M s and C S S"), "el el ems and see ess ess");
+    assert.equal(
+      prepareTtsText("V L L M and H T T P"),
+      "vee el el em and aitch tee tee pee"
+    );
     assert.equal(prepareTtsText("M C P and A S I O"), "M C P and A S I O");
     // Multi-character duplicate words across a slash still collapse.
     assert.equal(prepareTtsText("API/API is one entry"), "A P I is one entry");
   });
 
+  test("repeated letter names are not deduplicated away", () => {
+    assert.equal(
+      prepareTtsText("An LLM speaks over HTTPS."),
+      "An el el em speaks over aitch tee tee pee ess."
+    );
+    assert.equal(prepareTtsText("AI tools for TTS."), "ay eye tools for tee tee ess.");
+  });
+
   test("lowercase acronyms are spelled for the voice, not the captions", () => {
-    assert.equal(prepareTtsText("A cli for llms."), "A C L I for L L M s.");
+    assert.equal(prepareTtsText("A cli for llms."), "A C L I for el el ems.");
     assert.equal(
       prepareTtsText("Build an mcp server and a rag pipeline."),
       "Build an M C P server and a rag pipeline."

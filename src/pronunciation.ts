@@ -12,6 +12,13 @@
  * by default. `matchMode: "exact"` is reserved for tokens that are also
  * ordinary English words (e.g. "rag", "go", "rest") and must only be
  * rewritten when the author actually wrote the acronym.
+ *
+ * An acronym with a doubled letter ("LLM", "HTTPS", "CSS") is spelled
+ * with letter *names* ("el el em", "aitch tee tee pee ess") rather than
+ * spaced capitals. The voice merges two identical spaced letters into
+ * one sound — "L L M" is heard as "LMS", "H T T P S" as "HTPS" — while
+ * repeated letter-name words survive synthesis intact. Distinct-letter
+ * acronyms keep spaced capitals, which the voice reads reliably.
  */
 
 export type PronunciationEntry = {
@@ -31,18 +38,27 @@ const EXACT: PronunciationEntry[] = [
   { display: "Postgres", spoken: "Postgres", matchMode: "exact" },
   { display: "SQLite", spoken: "S Q Lite", matchMode: "case-insensitive" },
   { display: "SQL", spoken: "S Q L", matchMode: "case-insensitive" },
-  { display: "HTTP", spoken: "H T T P", matchMode: "case-insensitive" },
+  { display: "HTTP", spoken: "aitch tee tee pee", matchMode: "case-insensitive" },
   { display: "JSON", spoken: "J S O N", matchMode: "case-insensitive" },
   { display: "YAML", spoken: "Y A M L", matchMode: "case-insensitive" },
   { display: "CLI", spoken: "C L I", matchMode: "case-insensitive" },
   { display: "GPU", spoken: "G P U", matchMode: "case-insensitive" },
   { display: "CPU", spoken: "C P U", matchMode: "case-insensitive" },
   { display: "API", spoken: "A P I", matchMode: "case-insensitive" },
+  { display: "AI", spoken: "ay eye", matchMode: "exact" },
+  { display: "AIs", spoken: "ay eyes", matchMode: "exact" },
+  { display: "ML", spoken: "M L", matchMode: "case-insensitive" },
+  { display: "NLP", spoken: "N L P", matchMode: "case-insensitive" },
+  { display: "IoT", spoken: "I O T", matchMode: "case-insensitive" },
+  { display: "CDN", spoken: "C D N", matchMode: "case-insensitive" },
+  { display: "DNS", spoken: "D N S", matchMode: "case-insensitive" },
+  { display: "VPN", spoken: "V P N", matchMode: "case-insensitive" },
+  { display: "TCP", spoken: "T C P", matchMode: "case-insensitive" },
   { display: "SDK", spoken: "S D K", matchMode: "case-insensitive" },
   { display: "TUI", spoken: "T U I", matchMode: "case-insensitive" },
-  { display: "SSR", spoken: "S S R", matchMode: "case-insensitive" },
+  { display: "SSR", spoken: "ess ess ar", matchMode: "case-insensitive" },
   { display: "TLS", spoken: "T L S", matchMode: "case-insensitive" },
-  { display: "SSH", spoken: "S S H", matchMode: "case-insensitive" },
+  { display: "SSH", spoken: "ess ess aitch", matchMode: "case-insensitive" },
   { display: "UI", spoken: "U I", matchMode: "case-insensitive" },
   { display: "URL", spoken: "U R L", matchMode: "case-insensitive" },
   { display: "CPU-only", spoken: "CPU only", matchMode: "case-insensitive" },
@@ -55,7 +71,7 @@ const EXACT: PronunciationEntry[] = [
   { display: "Go", spoken: "Go", matchMode: "exact" },
   { display: "LangChain", spoken: "Lang Chain", matchMode: "exact" },
   { display: "PyTorch", spoken: "Pytorch", matchMode: "exact" },
-  { display: "ffmpeg", spoken: "F F M P E G", matchMode: "case-insensitive" },
+  { display: "ffmpeg", spoken: "eff eff em pee ee gee", matchMode: "case-insensitive" },
   { display: "npx", spoken: "n p x", matchMode: "case-insensitive" },
   { display: "npm", spoken: "n p m", matchMode: "case-insensitive" },
   { display: "pnpm", spoken: "p n p m", matchMode: "case-insensitive" },
@@ -66,12 +82,12 @@ const EXACT: PronunciationEntry[] = [
   { display: "Linux", spoken: "Linux", matchMode: "exact" },
   { display: "Windows", spoken: "Windows", matchMode: "exact" },
   { display: "PostgreSQL", spoken: "Postgres Q L", matchMode: "exact" },
-  { display: "FFI", spoken: "F F I", matchMode: "case-insensitive" },
+  { display: "FFI", spoken: "eff eff eye", matchMode: "case-insensitive" },
   { display: "PEP 8", spoken: "P E P eight", matchMode: "exact" },
   { display: "GitHub", spoken: "Git Hub", matchMode: "exact" },
   { display: "HTML", spoken: "H T M L", matchMode: "case-insensitive" },
-  { display: "CSS", spoken: "C S S", matchMode: "case-insensitive" },
-  { display: "HTTPS", spoken: "H T T P S", matchMode: "case-insensitive" },
+  { display: "CSS", spoken: "see ess ess", matchMode: "case-insensitive" },
+  { display: "HTTPS", spoken: "aitch tee tee pee ess", matchMode: "case-insensitive" },
   { display: "JS", spoken: "J S", matchMode: "case-insensitive" },
   { display: "TS", spoken: "T S", matchMode: "case-insensitive" },
   { display: "CI", spoken: "C I", matchMode: "case-insensitive" },
@@ -79,8 +95,9 @@ const EXACT: PronunciationEntry[] = [
   { display: "OS", spoken: "O S", matchMode: "case-insensitive" },
   { display: "iOS", spoken: "eye O S", matchMode: "exact" },
   { display: "IP", spoken: "I P", matchMode: "case-insensitive" },
-  { display: "LLM", spoken: "L L M", matchMode: "case-insensitive" },
-  { display: "vLLM", spoken: "V L L M", matchMode: "case-insensitive" },
+  { display: "LLM", spoken: "el el em", matchMode: "case-insensitive" },
+  { display: "LLMs", spoken: "el el ems", matchMode: "case-insensitive" },
+  { display: "vLLM", spoken: "vee el el em", matchMode: "case-insensitive" },
   { display: "MCP", spoken: "M C P", matchMode: "case-insensitive" },
   { display: "RAG", spoken: "R A G", matchMode: "exact" },
   { display: "REST", spoken: "rest", matchMode: "exact" },
@@ -89,11 +106,11 @@ const EXACT: PronunciationEntry[] = [
   { display: "OAuth", spoken: "O Auth", matchMode: "exact" },
   { display: "JWT", spoken: "J W T", matchMode: "case-insensitive" },
   { display: "ORM", spoken: "O R M", matchMode: "case-insensitive" },
-  { display: "TTS", spoken: "T T S", matchMode: "case-insensitive" },
+  { display: "TTS", spoken: "tee tee ess", matchMode: "case-insensitive" },
   { display: "PDF", spoken: "P D F", matchMode: "case-insensitive" },
   { display: "CSV", spoken: "C S V", matchMode: "case-insensitive" },
   { display: "XML", spoken: "X M L", matchMode: "case-insensitive" },
-  { display: "UUID", spoken: "U U I D", matchMode: "case-insensitive" },
+  { display: "UUID", spoken: "you you eye dee", matchMode: "case-insensitive" },
   { display: "VLM", spoken: "V L M", matchMode: "case-insensitive" },
   { display: "DAW", spoken: "D A W", matchMode: "case-insensitive" },
   { display: "CTF", spoken: "C T F", matchMode: "case-insensitive" },
@@ -121,13 +138,38 @@ const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 const LETTER_SPELLING = /^(?:[A-Z] )*[A-Z]$/;
 
 /**
+ * All-letters display forms keyed by their lowercase spelling. Narration
+ * sometimes arrives already spaced out ("L L M", "A I") — from an earlier
+ * pass or an author who ignored the prompt — and the whole-token entries
+ * below cannot see the compact acronym inside it. Collapsing a spaced run
+ * back to its compact form first lets the same entry rewrite it, so a
+ * doubled letter is letter-named however the text arrived.
+ */
+const COMPACT_FORMS = new Map(
+  EXACT.filter(entry => /^[A-Za-z]+$/.test(entry.display)).map(entry => [
+    entry.display.toLowerCase(),
+    entry.display,
+  ])
+);
+const SPACED_RUN = /\b(?:[A-Za-z] ){1,9}[A-Za-z]\b/g;
+
+/**
  * Rewrite text for speech without touching the on-screen spelling.
  * Replacement is whole-token so `Go` inside `Google` is never rewritten.
  * Casing is ignored for acronym entries, and a plural acronym ("llms")
  * keeps its "s" as a separate spoken letter ("L L M s").
  */
 export function toSpoken(text: string): string {
-  let spoken = text;
+  let spoken = text.replace(SPACED_RUN, run => {
+    const compact = run.replace(/ /g, "");
+    const hit = COMPACT_FORMS.get(compact.toLowerCase());
+    if (hit) return hit;
+    if (compact.length > 2 && /s$/i.test(compact)) {
+      const base = COMPACT_FORMS.get(compact.slice(0, -1).toLowerCase());
+      if (base) return `${base}s`;
+    }
+    return run;
+  });
   for (const entry of SORTED) {
     const core = entry.display.replace(ESCAPE, "\\$&");
     const pluralize = LETTER_SPELLING.test(entry.spoken);

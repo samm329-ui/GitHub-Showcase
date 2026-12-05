@@ -138,6 +138,18 @@ function speakCommands(text: string): string {
 }
 
 /**
+ * Letter names used by the pronunciation dictionary for acronyms with a
+ * doubled letter ("el el em", "aitch tee tee pee ess"). Repeating one is
+ * the correct pronunciation, never a stutter, so the duplicate-word pass
+ * below must leave them alone.
+ */
+const LETTER_NAME_WORDS = new Set([
+  "aitch", "ar", "ay", "bee", "cee", "cue", "dee", "ee", "eff", "el", "em",
+  "en", "ess", "ex", "eye", "gee", "jay", "kay", "oh", "pee", "see", "tee",
+  "vee", "why", "you", "zee", "zed",
+]);
+
+/**
  * Remove duplicate consecutive words or acronyms caused by symbols, punctuation,
  * or Markdown cleaning (e.g. "API API", "version version", "admin admin").
  */
@@ -154,9 +166,11 @@ export function deduplicateSpokenWords(text: string): string {
     return m;
   });
   // Deduplicate identical words (case-insensitive) e.g. 'version version', 'admin admin', 'the the'
-  // Preserving "plus plus" for C plus plus
-  result = result.replace(/\b([a-zA-Z]{2,})\s+\1\b/gi, (m, word) => {
-    if (word.toLowerCase() === "plus") return m;
+  // Preserving "plus plus" for C plus plus, and repeated letter names
+  // ("el el em", "tee tee ess") which are acronyms spelled for the voice.
+  result = result.replace(/\b([a-zA-Z]{2,})\s+\1\b/gi, (m, word: string) => {
+    const lower = word.toLowerCase();
+    if (lower === "plus" || LETTER_NAME_WORDS.has(lower)) return m;
     return word;
   });
   return result;

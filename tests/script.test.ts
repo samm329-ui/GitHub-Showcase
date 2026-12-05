@@ -313,11 +313,37 @@ describe("pronunciation", () => {
   });
 
   test("acronym casing and plurals never change the spoken letters", () => {
-    assert.equal(toSpoken("LLM, llm and Llm"), "L L M, L L M and L L M");
+    assert.equal(toSpoken("LLM, llm and Llm"), "el el em, el el em and el el em");
     assert.equal(toSpoken("cli CLI Cli"), "C L I C L I C L I");
-    assert.equal(toSpoken("llms and APIs"), "L L M s and A P I s");
+    assert.equal(toSpoken("llms and APIs"), "el el ems and A P I s");
     assert.equal(toSpoken("mcp servers and pdfs"), "M C P servers and P D F s");
-    assert.equal(toSpoken("a vllm server"), "a V L L M server");
+    assert.equal(toSpoken("a vllm server"), "a vee el el em server");
+  });
+
+  test("an acronym with a doubled letter uses letter names the voice cannot merge", () => {
+    assert.equal(
+      toSpoken("LLMs over HTTPS and plain HTTP"),
+      "el el ems over aitch tee tee pee ess and plain aitch tee tee pee"
+    );
+    assert.equal(
+      toSpoken("CSS, SSH and TTS over UUID"),
+      "see ess ess, ess ess aitch and tee tee ess over you you eye dee"
+    );
+  });
+
+  test("AI is spelled as two letter names", () => {
+    assert.equal(toSpoken("AI tools and AIs"), "ay eye tools and ay eyes");
+    // Lowercase "ai" is left alone: it is also a product-name suffix
+    // ("pipeshub-ai"), and narration authors write the acronym uppercase.
+    assert.equal(toSpoken("pipeshub-ai and ai"), "pipeshub-ai and ai");
+  });
+
+  test("already spaced-out acronyms are normalised the same way", () => {
+    assert.equal(
+      toSpoken("L L M pipelines over H T T P S"),
+      "el el em pipelines over aitch tee tee pee ess"
+    );
+    assert.equal(toSpoken("An A I tool with an A P I"), "An ay eye tool with an A P I");
   });
 
   test("ordinary lowercase words that look like acronyms stay words", () => {
