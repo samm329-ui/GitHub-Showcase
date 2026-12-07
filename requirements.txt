@@ -28,6 +28,11 @@ Pillow>=10
 # fallback and is what `news:selftest-alignment` exercises.
 faster-whisper>=1.0
 
+# ZERO & INFINITY podcast extraction (Spec §6). Pinned to the version
+# verified in this venv on 2026-12-06; extraction is always invoked
+# with argument arrays and through the Class S egress boundary.
+yt-dlp==2026.11.23
+
 # WhisperX (preferred aligner) is intentionally NOT pinned here: it pulls in
 # PyTorch and platform-specific binaries. Install it separately if you want it:
 #   pip install whisperx
