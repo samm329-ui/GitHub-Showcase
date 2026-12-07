@@ -117,17 +117,24 @@ export const GROQ_MAX_RETRIES = Math.max(
   0,
   Math.min(5, Math.floor(Number(process.env.GROQ_MAX_RETRIES ?? "3")) || 0)
 );
-export const GROQ_MAX_TOKENS = readNumber(process.env.GROQ_MAX_TOKENS, 3000);
+export const GROQ_MAX_TOKENS = readNumber(process.env.GROQ_MAX_TOKENS, 1800);
 /** README is trimmed to this many characters before entering the prompt. */
 export const GROQ_MAX_INPUT_CHARS = readNumber(
   process.env.GROQ_MAX_INPUT_CHARS,
-  4500
+  3500
 );
 /** Maximum facts serialized into the prompt; the rest are dropped. */
 export const GROQ_MAX_PROMPT_FACTS = readNumber(
   process.env.GROQ_MAX_PROMPT_FACTS,
-  30
+  24
 );
+/**
+ * Longest 429 wait the client is willing to block on. Groq's Retry-After can
+ * be tens of minutes once a quota window is exhausted; blocking the whole
+ * pipeline that long is worse than failing with a clear reason. A shorter
+ * wait is honoured normally. `0` disables the cap (always wait).
+ */
+export const GROQ_MAX_WAIT_MS = readNumber(process.env.GROQ_MAX_WAIT_MS, 180_000);
 /**
  * Which writer produces the narration. `llm` (default) uses Groq; `rule`
  * reproduces the legacy evidence-graph composer for A/B comparison.
