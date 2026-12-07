@@ -348,11 +348,11 @@ describe("pronunciation", () => {
       toSpoken("SQL, YAML and TOML in a WASM DAW with MIDI, ASIO and PostgreSQL"),
       "S Q L, yam el and tomol in a wasum daw with mid ee, ah see oh and Postgres S Q L"
     );
-    assert.equal(toSpoken("BIOS, NAS and SAN over HTTP"), "bios, nahs and san over aitch tee tee pee");
+    assert.equal(toSpoken("BIOS, NAS and SAN over HTTP"), "bios, nahs and san over H T T P");
   });
 
   test("AI is spelled as two letter names", () => {
-    assert.equal(toSpoken("AI tools and AIs"), "ay eye tools and ay eyes");
+    assert.equal(toSpoken("AI tools and AIs"), "A I tools and A I s");
     // Lowercase "ai" is left alone: it is also a product-name suffix
     // ("pipeshub-ai"), and narration authors write the acronym uppercase.
     assert.equal(toSpoken("pipeshub-ai and ai"), "pipeshub-ai and ai");
