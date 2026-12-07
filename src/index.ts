@@ -478,7 +478,46 @@ async function main(): Promise<void> {
     let datasetLlm:
       | { model: string; usage: unknown; retries: number }
       | undefined;
-    if (SHOWCASE_SCRIPTER === "llm") {
+    if (scriptFile) {
+      // Re-voice an existing narration: the saved script is the source of
+      // truth, so Groq is never asked to rewrite it. Used to regenerate a
+      // video with a corrected voice while the words stay identical.
+      const record = JSON.parse(await fs.readFile(path.resolve(scriptFile), "utf8")) as {
+        script?: {
+          segments?: NarrationSegment[];
+          estimatedWords?: number;
+          styleVariant?: string;
+          angle?: NarrationAngle;
+        };
+      };
+      const saved = record.script;
+      if (!saved?.segments?.length) {
+        throw new Error(`--script-file has no saved narration segments: ${scriptFile}`);
+      }
+      plan = {
+        repositoryNodeId: repo.nodeId,
+        fullName: repo.full_name,
+        angle: saved.angle ?? "trade-off",
+        angleReason: "reused from a saved dataset record",
+        targetDurationSeconds: targetSeconds,
+        styleVariant: saved.styleVariant ?? "reused",
+        voiceId: TTS_VOICE,
+        speed: TTS_SPEED,
+        estimatedWords:
+          saved.estimatedWords ??
+          saved.segments.reduce(
+            (count, segment) => count + segment.spokenText.split(/\s+/).filter(Boolean).length,
+            0
+          ),
+        segments: saved.segments,
+      };
+      useCaseCovered = plan.segments.some(segment => segment.purpose === "demo");
+      await writeJson(path.join(runDir, "narration.json"), plan);
+      log(
+        `Stage 3/9: reused the saved narration from ${path.basename(scriptFile)} ` +
+          `(${plan.segments.length} segments, ${plan.estimatedWords} words) - Groq skipped.`
+      );
+    } else if (SHOWCASE_SCRIPTER === "llm") {
       log(
         `Stage 3/9: Groq is writing the narration (model=${GROQ_MODEL}, target ${targetSeconds}s)...`
       );
