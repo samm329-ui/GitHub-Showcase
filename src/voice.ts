@@ -333,6 +333,8 @@ function runBatch(
   timeoutMs: number
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    const started = Date.now();
+    let completed = 0;
     const child = spawn(ctx.python, [...ttsArgs(ctx), "--manifest", manifestPath], {
       windowsHide: true,
       env: TTS_ENV,
