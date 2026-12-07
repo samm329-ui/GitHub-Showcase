@@ -235,21 +235,25 @@ async function attemptWithKey(
       });
     } catch (error) {
       clearTimeout(timer);
+      stopHeartbeat();
       const aborted =
         error instanceof Error && error.name === "AbortError";
       const message = aborted
         ? `Groq request timed out after ${GROQ_TIMEOUT_MS}ms`
         : `Groq request failed: ${error instanceof Error ? error.message : String(error)}`;
       if (attempt < GROQ_MAX_RETRIES) {
-        const wait = backoffMs(attempt + 1);
-        log(`  groq: ${message}; retrying in ${wait}ms (attempt ${attempt + 1}/${GROQ_MAX_RETRIES})...`);
         retries += 1;
-        await sleep(wait);
+        await waitWithCountdown(backoffMs(attempt + 1), {
+          label: `groq: ${message} - retry ${attempt + 1}/${GROQ_MAX_RETRIES}`,
+          log,
+          sleep,
+        });
         continue;
       }
       throw new GroqError(message, null);
     }
     clearTimeout(timer);
+    stopHeartbeat();
 
     if (response.ok) {
       let parsed: {
