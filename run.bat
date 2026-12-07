@@ -112,6 +112,7 @@ echo ========================================
 echo.
 echo  [1] GitHub Repository Showcase
 echo  [2] Lazy News Commentary
+echo  [3] ZERO ^& INFINITY Podcast Production
 echo  [R] Rate videos ^& see trends (dashboard)
 echo  [0] Exit
 echo.
