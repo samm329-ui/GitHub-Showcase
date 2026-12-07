@@ -296,12 +296,25 @@ async function attemptWithKey(
         // Retry-After is a floor from the server; never wait less than our
         // own backoff either (a short Retry-After often arrives mid-window).
         const wait = Math.max(retryAfterMs ?? 0, backoffMs(attempt + 1));
-        log(
-          `  groq: rate limited (429); waiting ${wait}ms ` +
-            `(attempt ${attempt + 1}/${GROQ_MAX_RETRIES})...`
-        );
         retries += 1;
-        await sleep(wait);
+        // The 429 body carries the actual reason ("tokens per day exceeded",
+        // "rate limit reached for model ... on tokens per minute", ...). Show
+        // it once per wait so the operator knows why, not just how long.
+        if (excerpt) log(`  groq: 429 says: ${excerpt}`);
+        if (GROQ_MAX_WAIT_MS > 0 && wait > GROQ_MAX_WAIT_MS) {
+          throw new GroqError(
+            `Groq rate limit asks for a ${Math.round(wait / 1000)}s wait. Refusing to block ` +
+              `longer than GROQ_MAX_WAIT_MS=${Math.round(GROQ_MAX_WAIT_MS / 1000)}s: switch GROQ_MODEL, ` +
+              "add GROQ_API_KEYS, or raise/disable GROQ_MAX_WAIT_MS.",
+            429,
+            excerpt
+          );
+        }
+        await waitWithCountdown(wait, {
+          label: `groq: rate limited (429) - retry ${attempt + 1}/${GROQ_MAX_RETRIES}`,
+          log,
+          sleep,
+        });
         continue;
       }
       throw new GroqError(
