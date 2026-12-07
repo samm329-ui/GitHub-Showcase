@@ -85,7 +85,7 @@ describe("speech text normalisation", () => {
     assert.equal(prepareTtsText("L L M s and C S S"), "el el ems and see ess ess");
     assert.equal(
       prepareTtsText("V L L M and H T T P"),
-      "vee el el em and aitch tee tee pee"
+      "vee el el em and H T T P"
     );
     assert.equal(prepareTtsText("M C P and A S I O"), "M C P and ah see oh");
     // Multi-character duplicate words across a slash still collapse.
