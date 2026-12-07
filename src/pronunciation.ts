@@ -47,7 +47,7 @@ const EXACT: PronunciationEntry[] = [
   { display: "Postgres", spoken: "Postgres", matchMode: "exact" },
   { display: "SQLite", spoken: "S Q Lite", matchMode: "case-insensitive" },
   { display: "SQL", spoken: "S Q L", matchMode: "case-insensitive" },
-  { display: "HTTP", spoken: "aitch tee tee pee", matchMode: "case-insensitive" },
+  { display: "HTTP", spoken: "H T T P", matchMode: "case-insensitive" },
   { display: "JSON", spoken: "jay son", matchMode: "case-insensitive" },
   { display: "YAML", spoken: "yam el", matchMode: "case-insensitive" },
   { display: "TOML", spoken: "tomol", matchMode: "case-insensitive" },
