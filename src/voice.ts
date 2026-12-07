@@ -362,26 +362,31 @@ function runBatch(
       stdoutBuffer = lines.pop() ?? "";
       for (const line of lines) {
         const match = /^PROGRESS (\d+) (\d+)$/.exec(line.trim());
-        if (match) onItem(Number(match[1]));
+        if (match) report(Number(match[1]));
       }
     });
     child.stderr?.setEncoding("utf8");
     child.stderr?.on("data", (chunk: string) => {
       stderr = (stderr + chunk).slice(-20_000);
     });
-    child.on("error", (error: Error) => reject(error));
+    child.on("error", (error: Error) => {
+      stopHeartbeat();
+      reject(error);
+    });
 
     const timer = setTimeout(() => {
       child.kill();
+      stopHeartbeat();
       reject(new TtsError(`Batch synthesis timed out after ${Math.round(timeoutMs / 1000)}s.`));
     }, timeoutMs);
 
     child.on("close", code => {
       clearTimeout(timer);
+      stopHeartbeat();
       if (code === 0) {
         // The wrapper prints one progress line per item; trust the files on
         // disk over the counter so a missing last line cannot mislead us.
-        for (let done = 1; done <= expected; done += 1) onItem(done);
+        for (let done = 1; done <= expected; done += 1) report(done);
         resolve();
         return;
       }
