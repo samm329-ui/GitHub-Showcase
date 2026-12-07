@@ -123,6 +123,8 @@ const EXACT: PronunciationEntry[] = [
   { display: "vLLM", spoken: "vee el el em", matchMode: "case-insensitive" },
   { display: "MCP", spoken: "M C P", matchMode: "case-insensitive" },
   { display: "RAG", spoken: "R A G", matchMode: "exact" },
+  { display: "RSSHub", spoken: "R S S Hub", matchMode: "case-insensitive" },
+  { display: "RSS", spoken: "R S S", matchMode: "case-insensitive" },
   { display: "REST", spoken: "rest", matchMode: "exact" },
   { display: "gRPC", spoken: "G R P C", matchMode: "case-insensitive" },
   { display: "WASM", spoken: "wasum", matchMode: "case-insensitive" },
