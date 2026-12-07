@@ -18,6 +18,8 @@
     "preview:launch": "tsx tools/preview/shared/launch-preview.ts",
     "voice:audition": "node tools/run-python.mjs tools/python/chatterbox-audition.py",
     "start:news": "tsx src/channels/news/index.ts",
+    "start:podcast": "tsx src/channels/podcast/index.ts",
+    "podcast:benchmark": "node tools/run-python.mjs tools/python/podcast_benchmark.py",
     "news:prepare-assets": "node tools/run-python.mjs tools/python/prep_lazy_news_assets.py",
     "news:selftest-alignment": "node tools/run-python.mjs tools/python/align_audio.py --selftest",
     "scripts:list": "tsx tools/scripts-dataset.ts list",
