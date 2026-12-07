@@ -15,7 +15,8 @@ import { formatDuration, startHeartbeat, waitWithCountdown } from "./wait.js";
  *   - exactly one HTTP request per call; callers never loop per segment;
  *   - `max_tokens` is capped so a runaway completion cannot drain budget;
  *   - on HTTP 429 the `Retry-After` header is honoured, otherwise exponential
- *     backoff with full jitter (2s -> 4s -> 8s);
+ *     backoff with full jitter (2s -> 4s -> 8s); every wait draws a visible
+ *     countdown so a long Retry-After never looks like a hang;
  *   - other 5xx responses get a single retry with backoff; everything else
  *     fails fast;
  *   - every call logs prompt/completion token usage so consumption is
