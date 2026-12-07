@@ -307,6 +307,8 @@ async function main(): Promise<void> {
   }
   const dryRun = args.includes("--dry-run");
   const forceFlag = args.includes("--force");
+  const scriptFileIndex = args.indexOf("--script-file");
+  const scriptFile = scriptFileIndex >= 0 ? args[scriptFileIndex + 1] : undefined;
 
   if (!discoverMode && !repoArg) {
     console.log("Commands:");
