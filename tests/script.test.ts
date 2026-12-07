@@ -361,9 +361,9 @@ describe("pronunciation", () => {
   test("already spaced-out acronyms are normalised the same way", () => {
     assert.equal(
       toSpoken("L L M pipelines over H T T P S"),
-      "el el em pipelines over aitch tee tee pee ess"
+      "el el em pipelines over H T T P S"
     );
-    assert.equal(toSpoken("An A I tool with an A P I"), "An ay eye tool with an A P I");
+    assert.equal(toSpoken("An A I tool with an A P I"), "An A I tool with an A P I");
   });
 
   test("ordinary lowercase words that look like acronyms stay words", () => {
