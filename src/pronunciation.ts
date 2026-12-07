@@ -13,14 +13,16 @@
  * ordinary English words (e.g. "rag", "go", "rest") and must only be
  * rewritten when the author actually wrote the acronym.
  *
- * An acronym with a doubled letter ("LLM", "HTTPS", "CSS") is spelled
- * with letter *names* ("el el em", "aitch tee tee pee ess", "see ess
- * ess") rather than spaced capitals. The voice merges two identical
- * spaced letters into one sound — "L L M" is heard as "LMS", "H T T P S"
- * as "HTPS" — while repeated letter-name words are pronounced in full
+ * An acronym with a doubled letter ("LLM", "CSS") is spelled with letter
+ * *names* ("el el em", "see ess ess") rather than spaced capitals. The
+ * voice merges two identical spaced letters into one sound — "L L M" is
+ * heard as "LMS" — while repeated letter-name words are pronounced in full
  * (and the duplicate-word pass in tts-text.ts exempts letter names so
  * they are never collapsed). Distinct-letter acronyms keep spaced
- * capitals, which the voice reads reliably.
+ * capitals, which the voice reads reliably. HTTP/HTTPS also keep spaced
+ * capitals ("H T T P"): the letter name "aitch" is misread by the voice
+ * (heard as "eich"), and an audition confirmed the spaced form reads
+ * cleanly.
  *
  * Anything acronym-shaped that still is not in the dictionary (a new
  * product name like "SGLang", "GPT") is spelled generically by
