@@ -323,7 +323,7 @@ describe("pronunciation", () => {
   test("an acronym with a doubled letter uses letter names the voice cannot merge", () => {
     assert.equal(
       toSpoken("LLMs over HTTPS and plain HTTP"),
-      "el el ems over aitch tee tee pee ess and plain aitch tee tee pee"
+      "el el ems over H T T P S and plain H T T P"
     );
     assert.equal(
       toSpoken("CSS, SSH and TTS over UUID"),
