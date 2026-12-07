@@ -14,6 +14,7 @@ import {
 import type { AudioChunk, AudioMeasurement, NarrationSegment } from "./types.js";
 import { prepareTtsText } from "./tts-text.js";
 import { resolvePython as resolvePythonSpec } from "./python.js";
+import { formatDuration, startHeartbeat, waitWithCountdown } from "./wait.js";
 
 const execFileAsync = promisify(execFile);
 
