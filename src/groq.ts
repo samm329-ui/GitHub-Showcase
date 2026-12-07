@@ -2,9 +2,11 @@ import {
   GROQ_BASE_URL,
   GROQ_MAX_RETRIES,
   GROQ_MAX_TOKENS,
+  GROQ_MAX_WAIT_MS,
   GROQ_MODEL,
   GROQ_TIMEOUT_MS,
 } from "./config.js";
+import { formatDuration, startHeartbeat, waitWithCountdown } from "./wait.js";
 
 /**
  * Minimal Groq (groq.com) chat-completions client.
