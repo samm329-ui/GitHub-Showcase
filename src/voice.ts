@@ -342,6 +342,19 @@ function runBatch(
     let stderr = "";
     let stdoutBuffer = "";
 
+    // Model loading and synthesis print nothing for minutes at a time. A live
+    // elapsed line keeps the terminal honest about what is happening and how
+    // far the batch has got; on a non-TTY it degrades to a line per 30s.
+    const stopHeartbeat = startHeartbeat({
+      label: () =>
+        `tts: ${formatDuration(Date.now() - started)} elapsed - ` +
+        `${Math.min(completed, expected)}/${expected} chunks`,
+    });
+    const report = (done: number) => {
+      completed = done;
+      onItem(done);
+    };
+
     child.stdout?.setEncoding("utf8");
     child.stdout?.on("data", (chunk: string) => {
       stdoutBuffer += chunk;
