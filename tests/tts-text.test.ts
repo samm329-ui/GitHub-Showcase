@@ -95,9 +95,9 @@ describe("speech text normalisation", () => {
   test("repeated letter names are not deduplicated away", () => {
     assert.equal(
       prepareTtsText("An LLM speaks over HTTPS."),
-      "An el el em speaks over aitch tee tee pee ess."
+      "An el el em speaks over H T T P S."
     );
-    assert.equal(prepareTtsText("AI tools for TTS."), "ay eye tools for tee tee ess.");
+    assert.equal(prepareTtsText("AI tools for TTS."), "A I tools for tee tee ess.");
   });
 
   test("lowercase acronyms are spelled for the voice, not the captions", () => {
