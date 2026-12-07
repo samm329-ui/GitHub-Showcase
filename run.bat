@@ -120,6 +120,7 @@ set "CHANNEL="
 set /p "CHANNEL=Choose pipeline: "
 if "!CHANNEL:~0,1!"=="1" goto github_interactive
 if "!CHANNEL:~0,1!"=="2" goto news_interactive
+if "!CHANNEL:~0,1!"=="3" goto podcast_interactive
 if "!CHANNEL:~0,1!"=="R" goto rate_dashboard
 if "!CHANNEL:~0,1!"=="r" goto rate_dashboard
 if "!CHANNEL:~0,1!"=="0" goto done
