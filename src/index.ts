@@ -318,6 +318,7 @@ async function main(): Promise<void> {
     console.log("  npm run start -- --discover [--mode practical|popular|underdog|emerging|topic|mainstream]");
     console.log("  npm run start -- --discover --dry-run   (select and report, do not render)");
     console.log("  npm run start -- --repo owner/repo --force   (regenerate an already-created repo)");
+    console.log("  npm run start -- --repo owner/repo --script-file dataset/github/x.json   (re-voice a saved script)");
     console.log("  npm run start -- --repo owner/repo --length 45   (target seconds, 18-58)");
     console.log("");
     console.log("Narration is written by Groq (GROQ_API_KEY in .env). Set SHOWCASE_SCRIPTER=rule for the legacy writer.");
