@@ -1,0 +1,5 @@
+{
+  "version": 1,
+  "description": "Approved-source registry for ZERO & INFINITY podcast (Spec §6.5). Operator-maintained: add Acharya Prashant channel/account IDs per platform. An empty registry fails closed — every source is SOURCE_IDENTITY_UNVERIFIED. Title/handle-only matches never verify; platform channel/account ID is the primary key.",
+  "entries": []
+}
