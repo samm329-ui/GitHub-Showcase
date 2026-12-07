@@ -110,7 +110,7 @@ const EXACT: PronunciationEntry[] = [
   { display: "GitHub", spoken: "Git Hub", matchMode: "exact" },
   { display: "HTML", spoken: "H T M L", matchMode: "case-insensitive" },
   { display: "CSS", spoken: "see ess ess", matchMode: "case-insensitive" },
-  { display: "HTTPS", spoken: "aitch tee tee pee ess", matchMode: "case-insensitive" },
+  { display: "HTTPS", spoken: "H T T P S", matchMode: "case-insensitive" },
   { display: "JS", spoken: "J S", matchMode: "case-insensitive" },
   { display: "TS", spoken: "T S", matchMode: "case-insensitive" },
   { display: "CI", spoken: "C I", matchMode: "case-insensitive" },
