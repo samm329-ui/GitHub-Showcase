@@ -216,6 +216,12 @@ async function attemptWithKey(
   for (let attempt = 0; attempt <= GROQ_MAX_RETRIES; attempt += 1) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), GROQ_TIMEOUT_MS);
+    // A completion can take a while; show elapsed time instead of silence.
+    const started = Date.now();
+    const stopHeartbeat = startHeartbeat({
+      label: () => `groq: ${model} generating - ${formatDuration(Date.now() - started)} elapsed`,
+      log,
+    });
     let response: Response;
     try {
       response = await fetchImpl(url, {
