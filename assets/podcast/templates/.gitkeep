@@ -1,0 +1,4 @@
+Category template sets (9) are operator-supplied production assets.
+Renderer tests generate a test_placeholder template here at runtime
+(see src/channels/podcast/templates.ts ensurePlaceholderTemplate);
+placeholder output is never render_ready.
