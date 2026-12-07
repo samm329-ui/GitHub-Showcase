@@ -325,13 +325,12 @@ async function attemptWithKey(
     }
 
     if (response.status >= 500 && attempt < GROQ_MAX_RETRIES) {
-      const wait = backoffMs(attempt + 1);
-      log(
-        `  groq: server error (${response.status}); backing off for ${wait}ms ` +
-          `(attempt ${attempt + 1}/${GROQ_MAX_RETRIES})...`
-      );
       retries += 1;
-      await sleep(wait);
+      await waitWithCountdown(backoffMs(attempt + 1), {
+        label: `groq: server error (${response.status}) - retry ${attempt + 1}/${GROQ_MAX_RETRIES}`,
+        log,
+        sleep,
+      });
       continue;
     }
 
