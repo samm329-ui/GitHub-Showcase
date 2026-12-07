@@ -649,7 +649,10 @@ export async function synthesizeSegments(
         console.error(
           `  voice engine did not start; retrying automatically (${attempt + 1}/${BATCH_ATTEMPTS})`
         );
-        await new Promise(resolve => setTimeout(resolve, 5000 * attempt));
+        await waitWithCountdown(5000 * attempt, {
+          label: `voice engine did not start - retry ${attempt + 1}/${BATCH_ATTEMPTS}`,
+          log: line => console.error(line),
+        });
       }
     }
   }
