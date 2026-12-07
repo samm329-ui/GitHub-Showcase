@@ -326,6 +326,12 @@ async function main(): Promise<void> {
     return;
   }
 
+  if (scriptFile && !repoArg) {
+    console.error("--script-file reuses a saved narration and must be paired with --repo owner/repo.");
+    process.exitCode = 1;
+    return;
+  }
+
   const runId = randomUUID().slice(0, 8);
   const history = new HistoryStore();
   const exclusions = await collectExclusions(history);
