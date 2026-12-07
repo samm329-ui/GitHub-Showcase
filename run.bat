@@ -263,6 +263,23 @@ echo Episodes: output\news\
 pause
 exit /b !EXITCODE!
 
+:podcast_interactive
+echo.
+echo ZERO ^& INFINITY PODCAST PRODUCTION
+echo Paste a YouTube or Instagram URL (quote it - & has special meaning in CMD):
+set "PODCAST_URL="
+set /p "PODCAST_URL=URL: "
+if "!PODCAST_URL!"=="" goto menu
+call npm run start:podcast -- --input "!PODCAST_URL!"
+goto podcast_finished
+
+:podcast_finished
+echo.
+echo Finished with exit code !ERRORLEVEL!.
+echo Episodes: output\podcast\
+pause
+exit /b !ERRORLEVEL!
+
 :longform_finished
 echo.
 echo Finished with exit code !ERRORLEVEL!.
