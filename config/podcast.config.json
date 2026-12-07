@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "input": {
+    "allowed_platforms": ["youtube", "instagram"],
+    "max_url_length": 2048
+  },
+  "source_identity": {
+    "registry_file": "config/podcast-sources.json",
+    "fail_closed_when_unmatched": true
+  },
+  "network": {
+    "enforcement": "connection_time",
+    "enforcement_mechanism": null,
+    "reject_non_public_destinations": true
+  },
+  "retries": {
+    "max_attempts": 3,
+    "max_retry_wait_seconds": 30
+  },
+  "classification": {
+    "minimum_score": 0.6,
+    "minimum_margin": 0.12
+  },
+  "captions": {
+    "minimum_words": 10,
+    "minimum_coverage": 0.8,
+    "minimum_quality": 0.75,
+    "duplicate_ratio_limit": 0.3,
+    "metric_version": "7.4-provisional",
+    "thresholds_provisional_until_benchmark": true
+  },
+  "transcription": {
+    "default_model": "small",
+    "default_compute_type": "float16",
+    "vad": true,
+    "chunk_seconds": 45,
+    "chunk_overlap_seconds_candidate": 3
+  },
+  "script": {
+    "default_mode": "faithful",
+    "mode_cli_override_allowed": true,
+    "target_seconds": 110,
+    "maximum_seconds": 125
+  },
+  "templates": {
+    "require_production_ready_for_render_ready": true
+  },
+  "voice": {
+    "profile_id": "podcast-narrator-unapproved",
+    "reference_path": null,
+    "approved": false
+  },
+  "evidence": {
+    "max_false_acceptance_rate": null
+  },
+  "video": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "codec": "h264",
+    "audio_codec": "aac"
+  },
+  "audio": {
+    "sample_rate": 48000,
+    "target_lufs": -14,
+    "maximum_true_peak_db": -1
+  }
+}
