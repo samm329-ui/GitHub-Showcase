@@ -638,8 +638,11 @@ export async function measureLoudness(
       "-af", "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json",
       "-f", "null", "-",
     ], { maxBuffer: 20 * 1024 * 1024 });
-    const json = stderr.slice(stderr.lastIndexOf("{"));
-    const parsed = JSON.parse(json) as {
+    // FFmpeg prints muxer lines after the loudnorm JSON block, so parse
+    // the first balanced {...} object rather than everything after "{".
+    const match = stderr.match(/\{[\s\S]*?\}/);
+    if (!match) return null;
+    const parsed = JSON.parse(match[0]) as {
       input_i?: string;
       input_tp?: string;
     };
